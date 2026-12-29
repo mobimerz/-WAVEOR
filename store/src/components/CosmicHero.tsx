@@ -72,6 +72,8 @@ export function CosmicHero({ props, inert }: { props: Props; inert?: boolean }) 
     <div ref={root} className="scene hero cosmic" style={sky}>
       <div className="hero-sky" aria-hidden="true" />
       <div className="hero-stage">
+        {/* Centred on the logo, so it sits behind it at every screen size. */}
+        {!own && <img className="hero-moon" src="/seed/moon.webp" alt="" width={1200} height={1200} />}
         <Orbits half="far" />
         <svg className="emblem-ring" viewBox="0 0 1400 788" aria-hidden="true">
           <defs>

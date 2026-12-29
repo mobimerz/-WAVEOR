@@ -46,6 +46,56 @@ def screen(img, colour, a):
     return 1 - (1 - img) * (1 - colour * np.clip(a, 0, 1)[..., None])
 
 
+def paint_moon():
+    """Writes public/seed/moon.webp: the disc and its halo on a clear background."""
+    global W, H, xx, yy
+    keep = W, H, xx, yy
+    W = H = 1500
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    cx, cy, R = W * 0.5, H * 0.5, W * 0.42
+    dx, dy = fbm(5, 5), fbm(5, 5)
+    img = np.zeros((H, W, 3), np.float32)
+    r = np.hypot(xx - cx, yy - cy) / R
+    inside = smooth(-r, -1.004, -0.996)
+    z = np.sqrt(np.clip(1 - r * r, 0, 1))
+    height = fbm(14, 6, 0.6) * 0.55
+    for n, lo, hi in ((26, 0.04, 0.11), (150, 0.012, 0.04), (900, 0.004, 0.012)):
+        for _ in range(n):
+            a, d = rng.random() * 2 * np.pi, np.sqrt(rng.random()) * R
+            px, py, pr = cx + np.cos(a) * d, cy + np.sin(a) * d, R * (lo + (hi - lo) * rng.random() ** 2)
+            x0, x1, y0, y1 = int(max(px - 2 * pr, 0)), int(min(px + 2 * pr, W)), int(max(py - 2 * pr, 0)), int(min(py + 2 * pr, H))
+            if x1 <= x0 or y1 <= y0:
+                continue
+            q = np.hypot(xx[y0:y1, x0:x1] - px, yy[y0:y1, x0:x1] - py) / pr
+            depth = min(pr / R * 1.3, 0.085)
+            height[y0:y1, x0:x1] += depth * (-np.clip(1 - q * q, 0, 1) * 0.9 + np.exp(-((q - 1.05) / 0.22) ** 2) * 0.55)
+    gy, gx = np.gradient(np.asarray(Image.fromarray(height, "F").filter(ImageFilter.GaussianBlur(0.7)) if False else height))
+    nx, ny = (xx - cx) / R - gx * 105, (yy - cy) / R - gy * 105
+    nz = z
+    length = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6
+    light = np.array([0.86, -0.5, -0.06]); light /= np.linalg.norm(light)
+    lit = np.clip((nx * light[0] + ny * light[1] + nz * light[2]) / length, 0, 1)
+    maria = smooth(warp(fbm(4, 7), dx, dy, 300), 0.40, 0.64)
+    albedo = (0.74 - 0.42 * maria) * (0.6 + 0.8 * fbm(30, 6, 0.65))
+    moon = (lit ** 0.9 * albedo * 1.15 + 0.028 * albedo)[..., None] * np.array([0.93, 0.94, 1.02], np.float32)
+    moon += (0.20 * np.clip(-(xx - cx) / R, 0, 1) * smooth(r, 0.72, 1.0))[..., None] * PURPLE
+    img = np.clip(moon, 0, 1) * inside[..., None]
+    rim = np.exp(-((r - 1.0) / 0.014) ** 2) * np.clip(((xx - cx) * light[0] + (yy - cy) * light[1]) / R + 0.45, 0, 1)
+    img = screen(img, ICE * 0.9, rim * 0.75)
+    img = screen(img, np.array([0.55, 0.6, 0.95], np.float32), np.exp(-np.clip(r - 1, 0, None) / 0.09) * (r > 1) * 0.28)
+    # Over black, brightness is coverage: solid inside the disc, soft in the halo.
+    alpha = np.maximum(inside, np.clip(img.max(axis=2) * 1.15, 0, 1))
+    alpha *= smooth(-np.hypot(xx - cx, yy - cy) / (W * 0.5), -1.0, -0.9)
+    colour = np.clip(img / np.maximum(alpha, 1e-3)[..., None], 0, 1)
+    colour = np.where(inside[..., None] > 0.5, img, colour)
+    rgba = np.dstack([colour, alpha])
+    Image.fromarray((np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").resize((1200, 1200), Image.LANCZOS).save("public/seed/moon.webp", quality=84, method=6)
+    W, H, xx, yy = keep
+
+
+if not TALL:
+    paint_moon()
+
 img = np.ones((H, W, 3), np.float32) * BLACK
 dx, dy = fbm(5, 5), fbm(5, 5)
 
@@ -57,38 +107,6 @@ for count, size, strength in ((5200, 0, 0.55), (900, 1, 0.8), (110, 2, 1.0)):
     for o in range(size + 1):
         layer[ys + o, xs] = v; layer[ys, xs + o] = v
     img = screen(img, ICE, layer)
-
-# The moon
-cx, cy, R = (W * 0.57, H * 0.36, W * 0.41) if TALL else (W * 0.56, H * 0.43, H * 0.385)
-r = np.hypot(xx - cx, yy - cy) / R
-inside = smooth(-r, -1.004, -0.996)
-z = np.sqrt(np.clip(1 - r * r, 0, 1))
-height = fbm(14, 6, 0.6) * 0.55
-for n, lo, hi in ((26, 0.04, 0.11), (150, 0.012, 0.04), (900, 0.004, 0.012)):
-    for _ in range(n):
-        a, d = rng.random() * 2 * np.pi, np.sqrt(rng.random()) * R
-        px, py, pr = cx + np.cos(a) * d, cy + np.sin(a) * d, R * (lo + (hi - lo) * rng.random() ** 2)
-        x0, x1, y0, y1 = int(max(px - 2 * pr, 0)), int(min(px + 2 * pr, W)), int(max(py - 2 * pr, 0)), int(min(py + 2 * pr, H))
-        if x1 <= x0 or y1 <= y0:
-            continue
-        q = np.hypot(xx[y0:y1, x0:x1] - px, yy[y0:y1, x0:x1] - py) / pr
-        depth = min(pr / R * 1.3, 0.085)
-        height[y0:y1, x0:x1] += depth * (-np.clip(1 - q * q, 0, 1) * 0.9 + np.exp(-((q - 1.05) / 0.22) ** 2) * 0.55)
-gy, gx = np.gradient(np.asarray(Image.fromarray(height, "F").filter(ImageFilter.GaussianBlur(0.7)) if False else height))
-nx, ny = (xx - cx) / R - gx * 105, (yy - cy) / R - gy * 105
-nz = z
-length = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6
-light = np.array([0.86, -0.5, -0.06]); light /= np.linalg.norm(light)
-lit = np.clip((nx * light[0] + ny * light[1] + nz * light[2]) / length, 0, 1)
-maria = smooth(warp(fbm(4, 7), dx, dy, 300), 0.40, 0.64)
-albedo = (0.74 - 0.42 * maria) * (0.6 + 0.8 * fbm(30, 6, 0.65))
-moon = (lit ** 0.9 * albedo * 1.15 + 0.028 * albedo)[..., None] * np.array([0.93, 0.94, 1.02], np.float32)
-moon += (0.20 * np.clip(-(xx - cx) / R, 0, 1) * smooth(r, 0.72, 1.0))[..., None] * PURPLE
-img = img * (1 - inside[..., None]) + np.clip(moon, 0, 1) * inside[..., None]
-rim = np.exp(-((r - 1.0) / 0.014) ** 2) * np.clip(((xx - cx) * light[0] + (yy - cy) * light[1]) / R + 0.45, 0, 1)
-img = screen(img, ICE * 0.9, rim * 0.75)
-img = screen(img, np.array([0.55, 0.6, 0.95], np.float32), np.exp(-np.clip(r - 1, 0, None) / 0.09) * (r > 1) * 0.28)
-
 
 def nebula(img, colour, mask, seed_scale, strength):
     cloud = warp(fbm(seed_scale, 8, 0.62), dx, dy, 520)
