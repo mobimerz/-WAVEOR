@@ -21,7 +21,7 @@ export const BLOCKS: Record<BlockType, BlockDef> = {
   map: { label: "Map", group: "more", w: 12, h: 30, defaults: { query: "" } },
   gdoc: { label: "Docs, Slides, Sheets, Forms, Charts", group: "google", w: 12, h: 36, defaults: { url: "" } },
 
-  hero: { label: "Animated hero", group: "store", w: 12, h: 60, defaults: { logo: "/seed/logo-hero.webp", backdrop: "/seed/cosmos.webp", line: "Clothing drawn from deep space.", button: "Shop shirts", href: "/shirts" } },
+  hero: { label: "Animated hero", group: "store", w: 12, h: 60, defaults: { logo: "/seed/logo-hero.webp", backdrop: "/seed/sky.webp", line: "Clothing drawn from deep space.", button: "Shop shirts", href: "/shirts" } },
   signature: { label: "Signature sequence", group: "store", w: 12, h: 60, defaults: { product: "craft-the-galaxies", title: "Craft the Galaxies", sentence: "Craft The Galaxies is our signature shirt made from pure thought and dedication", button: "Shop Craft the Galaxies" } },
   runStars: { label: "Run with the Stars", group: "store", w: 12, h: 60, defaults: { product: "run-with-the-stars", title: "Run with the Stars", button: "Shop Run with the Stars" } },
   whiteShirts: { label: "White shirts", group: "store", w: 12, h: 50, defaults: { products: ["owaveor", "owaveor-modern"], title: "The white shirts" } },

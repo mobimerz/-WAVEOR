@@ -65,8 +65,8 @@ export function CosmicHero({ props, inert }: { props: Props; inert?: boolean }) 
     return () => { el.removeEventListener("pointermove", move); seen.disconnect(); };
   }, [inert]);
 
-  const own = props.backdrop && props.backdrop !== "/seed/cosmos.webp";
-  const sky = { "--sky": `url("${props.backdrop || "/seed/cosmos.webp"}")`, "--sky-tall": `url("${own ? props.backdrop : "/seed/cosmos-tall.webp"}")` } as React.CSSProperties;
+  const own = props.backdrop && props.backdrop !== "/seed/sky.webp";
+  const sky = { "--sky": `url("${props.backdrop || "/seed/sky.webp"}")`, "--sky-tall": `url("${own ? props.backdrop : "/seed/sky-tall.webp"}")` } as React.CSSProperties;
 
   return (
     <div ref={root} className="scene hero cosmic" style={sky}>

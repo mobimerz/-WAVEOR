@@ -156,9 +156,9 @@ img = img * (1 - fade) + BLACK * fade
 img += (rng.random((H, W)).astype(np.float32) - 0.5)[..., None] / 140
 out = Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8))
 if TALL:
-    out.save("public/seed/cosmos-tall.webp", quality=78, method=6)
+    out.save("public/seed/sky-tall.webp", quality=78, method=6)
     sys.exit()
-out.save("public/seed/cosmos.webp", quality=80, method=6)
+out.save("public/seed/sky.webp", quality=80, method=6)
 
 # The client's logo, unchanged, with its black backing made see-through
 logo = np.asarray(Image.open("public/seed/banner.webp").convert("RGBA"), np.float32) / 255
