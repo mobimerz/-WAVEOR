@@ -1,6 +1,7 @@
 import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
 
 function model<S extends Schema>(name: string, schema: S) {
+  if (process.env.NODE_ENV === "development" && mongoose.models[name]) mongoose.deleteModel(name);
   return (mongoose.models[name] as Model<InferSchemaType<S>>) || mongoose.model<InferSchemaType<S>>(name, schema as never);
 }
 const opts = { timestamps: true, minimize: false } as const;
@@ -53,6 +54,9 @@ const orderSchema = new Schema({
   paymentId: String,
   testMode: Boolean,
   tracking: { type: String, default: "" },
+  /** "productId:sizeKey" for items that had already sold out, so a refund does not put them back into stock. */
+  unfilled: [String],
+  refundStartedAt: { type: Date, default: null },
   notes: { type: String, default: "" },
 }, opts);
 

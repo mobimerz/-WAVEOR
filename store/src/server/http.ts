@@ -55,6 +55,7 @@ export function api<P = object>(fn: (request: Request, params: P) => Promise<unk
 /** Every admin route goes through this: the role is checked on the server each time. */
 export function adminApi<P = object>(fn: (request: Request, user: SessionUser, params: P) => Promise<unknown>, role: "staff" | "owner" = "staff") {
   return api<P>(async (request, params) => {
+    if (request.method !== "GET") rateLimit(request, "admin", 300);
     const user = await currentUser();
     if (!user) throw new HttpError(401, "Sign in to continue.");
     if (!isStaff(user) || (role === "owner" && user.role !== "owner")) throw new HttpError(403, "Your account cannot do this.");

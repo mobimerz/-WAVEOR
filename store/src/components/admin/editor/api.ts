@@ -7,7 +7,7 @@ export async function call<T = unknown>(url: string, method = "GET", data?: unkn
   const res = await fetch(url, { method, headers: data ? { "Content-Type": "application/json" } : undefined, body: data ? JSON.stringify(data) : undefined });
   const out = await res.json().catch(() => ({}));
   if (res.status === 401) location.assign("/admin/sign-in");
-  if (!res.ok) throw new ApiError(res.status, out.error ?? "Something went wrong. Try again.");
+  if (!res.ok) throw new ApiError(res.status, (out.fields && Object.values(out.fields)[0] as string) || out.error || "Something went wrong. Try again.");
   return out as T;
 }
 

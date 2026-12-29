@@ -44,6 +44,13 @@ export async function currentUser(): Promise<SessionUser | null> {
 
 export const isStaff = (u: SessionUser | null) => u?.role === "owner" || u?.role === "editor";
 
+/** For admin pages only the owner may open. */
+export async function requireOwner(): Promise<SessionUser> {
+  const user = await requireStaff();
+  if (user.role !== "owner") (await import("next/navigation")).redirect("/admin?only=owner");
+  return user;
+}
+
 /** For admin pages. */
 export async function requireStaff(): Promise<SessionUser> {
   const user = await currentUser();

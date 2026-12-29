@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { gsap, MOTION_OK, SplitText, useGSAP, weakDevice } from "@/lib/motion";
+import { gsap, MOTION_OK, ScrollTrigger, SplitText, useGSAP, weakDevice } from "@/lib/motion";
 import type { PublicProduct, Props } from "@/lib/types";
 import { CosmicHero } from "./CosmicHero";
 import { Star } from "./Star";
@@ -36,17 +36,29 @@ export function Signature({ props, catalog, inert }: SceneProps) {
       const box = root.current!.getBoundingClientRect();
       const tl = gsap.timeline({ scrollTrigger: { trigger: root.current, start: "top top", end: "+=140%", pin: true, scrub: 0.6, anticipatePin: 1, invalidateOnRefresh: true } });
       // The shirt turns most of the way, changes to its back, and finishes the turn: it is never seen
-      // edge-on, so there is no moment when it disappears.
-      if (back) tl.to(q(".flipper"), { rotationY: 72, ease: "power1.in", duration: 0.5 }, 0.15)
-        .set(q(".flipper > img:not(.back)"), { opacity: 0 }, 0.65)
-        .set(q(".flipper > img.back"), { opacity: 1 }, 0.65)
-        .fromTo(q(".flipper"), { rotationY: -72 }, { rotationY: 0, ease: "power1.out", duration: 0.5, immediateRender: false }, 0.65);
+      // edge-on. Both the angle and which side shows are worked out from one number, so scrolling back,
+      // resizing the window or reloading part-way can never leave the shirt hidden.
+      const [shirt] = q(".flipper");
+      const [front, rear] = q(".flipper > img");
+      const turn = { at: 0 };
+      const draw = () => {
+        if (!rear) return;
+        const t = turn.at;
+        const half = t < 0.5;
+        gsap.set(shirt, { rotationY: half ? 72 * (2 * t) ** 2 : -72 * (2 - 2 * t) ** 2 });
+        front.style.opacity = half ? "1" : "0";
+        rear.style.opacity = half ? "0" : "1";
+      };
+      tl.fromTo(turn, { at: 0 }, { at: 1, duration: 1, ease: "none" }, 0.15);
+      tl.eventCallback("onUpdate", draw);
+      ScrollTrigger.addEventListener("refresh", draw);
+      draw();
       tl.fromTo(q(".fly-star"), { x: 0, y: 0, scale: 0, opacity: 0 }, {
           x: (i) => (FLY[i % FLY.length][0] / 100) * box.width, y: (i) => (FLY[i % FLY.length][1] / 100) * Math.min(box.height, innerHeight),
           scale: 1, opacity: 0.85, rotation: 90, duration: 1, stagger: 0.02, ease: "power2.out",
         }, 0.3)
         .from(words.words, { opacity: 0.08, stagger: 0.06, duration: 0.2 }, 0.35);
-      return () => words.revert();
+      return () => { ScrollTrigger.removeEventListener("refresh", draw); words.revert(); front.style.opacity = ""; if (rear) rear.style.opacity = ""; };
     });
   }, { scope: root, dependencies: [product?.id, inert] });
 
@@ -64,8 +76,8 @@ export function Signature({ props, catalog, inert }: SceneProps) {
           </div>
           <div className="flip-stage">
             <div className="flipper">
-              <img src={cutOut(front.url)} alt={front.alt} loading="lazy" />
-              {back && <img className="back" src={cutOut(back.url)} alt={back.alt} loading="lazy" />}
+              <img src={cutOut(front.url)} alt={front.alt} />
+              {back && <img className="back" src={cutOut(back.url)} alt={back.alt} />}
             </div>
           </div>
         </div>

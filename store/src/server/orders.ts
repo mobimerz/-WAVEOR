@@ -56,7 +56,10 @@ export async function markPaid(orderId: string, paymentId: string) {
       { _id: item.productId, sizes: { $elemMatch: { key: item.sizeKey, stock: { $gte: qty } } } },
       { $inc: { "sizes.$.stock": -qty } },
     );
-    if (!res.modifiedCount) short.push(`${item.name} (${item.sizeLabel})`);
+    if (!res.modifiedCount) {
+      short.push(`${item.name} (${item.sizeLabel})`);
+      order.unfilled = [...(order.unfilled ?? []), `${item.productId}:${item.sizeKey}`] as typeof order.unfilled;
+    }
   }
   if (short.length) {
     order.needsAttention = `Paid, but stock ran out for ${short.join(", ")}.`;

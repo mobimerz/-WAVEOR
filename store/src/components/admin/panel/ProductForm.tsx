@@ -1,0 +1,135 @@
+"use client";
+import { useState } from "react";
+import { ALL_SIZES, CATEGORIES, type ProductImage } from "@/lib/types";
+import { ApiError, uploadImage } from "../editor/api";
+import { useAction } from "./common";
+import { CardHead, Tile } from "./icons";
+
+export interface ProductDraft {
+  id?: string; updatedAt?: string; demoPrice?: boolean;
+  name: string; category: string; description: string; price: string; compareAt: string;
+  images: ProductImage[]; sizes: { key: string; stock: number }[]; collections: string; status: "draft" | "published"; releaseAt: string | null;
+}
+
+const local = (iso: string | null) => { if (!iso) return ""; const d = new Date(iso); return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+
+export function ProductForm({ start, blob, currency }: { start: ProductDraft; blob: boolean; currency: string }) {
+  const [p, setP] = useState(start);
+  const [realPrice, setReal] = useState(false);
+  const [uploading, setUploading] = useState("");
+  const { run, busy, note, router } = useAction();
+  const set = (patch: Partial<ProductDraft>) => setP((old) => ({ ...old, ...patch }));
+  const image = (i: number, patch: Partial<ProductImage>) => set({ images: p.images.map((x, n) => (n === i ? { ...x, ...patch } : x)) });
+  const move = (i: number, by: number) => { const list = [...p.images]; const [x] = list.splice(i, 1); list.splice(i + by, 0, x); set({ images: list }); };
+
+  async function add(files: FileList | null) {
+    if (!files) return;
+    let list = p.images;
+    for (const [n, file] of [...files].entries()) {
+      setUploading(`Uploading ${n + 1} of ${files.length}…`);
+      try {
+        const url = await uploadImage(file, blob);
+        list = [...list, { url, alt: "", role: list.length === 0 ? "front" : list.length === 1 ? "back" : "detail" }];
+        set({ images: list });
+      } catch (error) {
+        return setUploading(error instanceof ApiError ? error.message : "The upload did not finish. Try again.");
+      }
+    }
+    setUploading("");
+  }
+
+  async function save(status: ProductDraft["status"]) {
+    const body = { name: p.name, category: p.category, description: p.description, price: p.price, compareAt: p.compareAt, realPrice, images: p.images, sizes: p.sizes, collections: p.collections, status, releaseAt: p.releaseAt, updatedAt: p.updatedAt };
+    const out = await run(p.id ? `/api/admin/products/${p.id}` : "/api/admin/products", p.id ? "PUT" : "POST", body, status === "published" ? "Saved. It is in your store." : "Saved as a draft.");
+    if (!out) return;
+    // Load the saved copy fresh so the next save starts from it.
+    if (p.id) location.reload();
+    else router.push(`/admin/products/${out.id}`);
+  }
+
+  return (
+    <form className="a-product" onSubmit={(e) => { e.preventDefault(); void save(p.status); }}>
+      <div className="a-card">
+        <CardHead icon="image" title="Photos" />
+        <ul className="a-photos">
+          {p.images.map((img, i) => (
+            <li key={img.url}>
+              <img src={img.url} alt="" />
+              <label className="a-field"><span>Shows</span>
+                <select value={img.role} onChange={(e) => image(i, { role: e.target.value as ProductImage["role"] })}><option value="front">Front</option><option value="back">Back</option><option value="detail">Close-up</option></select>
+              </label>
+              <label className="a-field"><span>Description for screen readers</span><input value={img.alt} onChange={(e) => image(i, { alt: e.target.value })} /></label>
+              <div className="a-row">
+                <button type="button" className="a-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move photo ${i + 1} earlier`}>←</button>
+                <button type="button" className="a-btn" disabled={i === p.images.length - 1} onClick={() => move(i, 1)} aria-label={`Move photo ${i + 1} later`}>→</button>
+                <button type="button" className="a-btn plain" onClick={() => set({ images: p.images.filter((_, n) => n !== i) })}>Remove</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <label className="a-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void add(e.dataTransfer.files); }}>
+          <Tile name="image" />
+          <span>Add photos (drop them here or click)</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="a-file" onChange={(e) => { void add(e.target.files); e.target.value = ""; }} />
+        </label>
+        <p role="status" className="a-hint">{uploading}</p>
+      </div>
+
+      <div className="a-card">
+        <CardHead icon="products" title="Details" tone="blue" />
+        <label className="a-field"><span>Name</span><input value={p.name} onChange={(e) => set({ name: e.target.value })} required /></label>
+        <label className="a-field"><span>Category</span>
+          <select value={p.category} onChange={(e) => set({ category: e.target.value })}>{CATEGORIES.map((c) => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}</select>
+        </label>
+        <div className="a-two">
+          <label className="a-field"><span>Price ({currency})</span><input inputMode="decimal" value={p.price} onChange={(e) => set({ price: e.target.value })} required /></label>
+          <label className="a-field"><span>Old price (optional)</span><input inputMode="decimal" value={p.compareAt} onChange={(e) => set({ compareAt: e.target.value })} /></label>
+        </div>
+        {p.demoPrice && (
+          <div className="a-warn">
+            This is a demo price. Change it to your real price, or tick the box if it is already right.
+            <label className="a-check"><input type="checkbox" checked={realPrice} onChange={(e) => setReal(e.target.checked)} />This is the real price</label>
+          </div>
+        )}
+
+        <fieldset className="a-field">
+          <legend>Sizes and stock</legend>
+          {(["Kids", "Adults"] as const).map((group) => (
+            <div key={group}>
+              <p className="a-hint">{group}</p>
+              <div className="a-row">
+                {ALL_SIZES.filter((s) => s.group === group).map((s) => {
+                  const on = p.sizes.find((x) => x.key === s.key);
+                  return (
+                    <div key={s.key} className="a-size">
+                      <button type="button" className="a-btn" aria-pressed={!!on} aria-label={`${group} ${s.label}`}
+                        onClick={() => set({ sizes: on ? p.sizes.filter((x) => x.key !== s.key) : [...p.sizes, { key: s.key, stock: 0 }] })}>{s.label}</button>
+                      {on && <input type="number" min={0} aria-label={`Stock for ${group} ${s.label}`} value={on.stock}
+                        onChange={(e) => set({ sizes: p.sizes.map((x) => (x.key === s.key ? { ...x, stock: Math.max(0, Math.floor(Number(e.target.value) || 0)) } : x)) })} />}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          <small>Choose a size, then type how many you have.</small>
+        </fieldset>
+
+        <label className="a-field"><span>Description</span><textarea rows={5} value={p.description} onChange={(e) => set({ description: e.target.value })} /></label>
+        <label className="a-field"><span>Collections (optional)</span><input value={p.collections} onChange={(e) => set({ collections: e.target.value })} /><small>Separate with commas, for example: summer, christmas</small></label>
+        <label className="a-field"><span>Release on (optional)</span>
+          <input type="datetime-local" value={local(p.releaseAt)} onChange={(e) => set({ releaseAt: e.target.value ? new Date(e.target.value).toISOString() : null })} />
+          <small>A published product stays hidden until this time.</small>
+        </label>
+
+        <div className="a-row">
+          <button type="button" className="a-btn primary" disabled={busy || !!uploading.endsWith("…")} onClick={() => void save("published")}>{p.status === "published" ? "Save changes" : "Publish"}</button>
+          <button type="button" className="a-btn" disabled={busy} onClick={() => void save("draft")}>{p.status === "published" ? "Take off sale" : "Save draft"}</button>
+          {p.id && <button type="button" className="a-btn" disabled={busy} onClick={async () => { const out = await run(`/api/admin/products/${p.id}`, "POST", {}, "Copied"); if (out?.id) router.push(`/admin/products/${out.id}`); }}>Duplicate</button>}
+          {p.id && <button type="button" className="a-btn plain a-error" disabled={busy} onClick={async () => { if (confirm(`Delete “${p.name}”? It disappears from the store and any page section that features it. Past orders keep their details.`) && (await run(`/api/admin/products/${p.id}`, "DELETE"))) router.push("/admin/products"); }}>Delete</button>}
+        </div>
+        {note}
+      </div>
+    </form>
+  );
+}
