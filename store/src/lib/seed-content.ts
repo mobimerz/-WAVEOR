@@ -82,9 +82,9 @@ export function seedSite(): SiteData {
       policy("Terms", "terms", "<h2>Terms of sale</h2><p>These terms apply to orders from [business name], registered in [country].</p><p>Prices are shown in [currency]. An order is accepted when payment is confirmed.</p><p>Governing law: [jurisdiction]. Contact: [contact email].</p>"),
     ],
     footer: [newSection([
-      newBlock("text", { w: 6, props: { html: "<h2>ØWAVEOR</h2><p>Clothing Co.</p>" } }),
-      newBlock("text", { x: 6, w: 3, props: { html: '<p><a href="/shirts">Shirts</a></p><p><a href="/shorts">Shorts</a></p><p><a href="/christmas">Christmas</a></p><p><a href="/track">Track an order</a></p>' } }),
-      newBlock("text", { x: 9, w: 3, props: { html: '<p><a href="/shipping">Shipping</a></p><p><a href="/refunds">Refunds</a></p><p><a href="/privacy">Privacy</a></p><p><a href="/terms">Terms</a></p>' } }),
+      newBlock("text", { w: 6, props: { html: "<p>Clothing drawn from deep space.</p>" } }),
+      newBlock("text", { x: 6, w: 3, props: { html: '<h3>Shop</h3><p><a href="/shirts">Shirts</a></p><p><a href="/shorts">Shorts</a></p><p><a href="/christmas">Christmas</a></p><p><a href="/track">Track an order</a></p>' } }),
+      newBlock("text", { x: 9, w: 3, props: { html: '<h3>Help</h3><p><a href="/shipping">Shipping</a></p><p><a href="/refunds">Refunds</a></p><p><a href="/privacy">Privacy</a></p><p><a href="/terms">Terms</a></p>' } }),
       newBlock("social", { y: 20 }),
     ])],
   };

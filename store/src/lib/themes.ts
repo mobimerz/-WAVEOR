@@ -40,11 +40,21 @@ export function themeWarnings(c: ThemeColors): string[] {
   return out;
 }
 
+/** The two soft lights washed across the page: the hero's violet and blue, or the theme's own colours. */
+function aura(preset: ThemePreset, accent: string) {
+  const [a, b] = preset === "eclipse" ? ["#8b25ff", "#276bff"]
+    : preset === "christmas" ? ["#e8384f", "#1f8a5b"]
+    : preset === "chrome" ? ["#9aa6c8", "#aeb8d4"]
+    : [accent, accent];
+  return { "--aura-a": a, "--aura-b": b };
+}
+
 export function themeCss(theme: Theme): Record<string, string> {
   const c = themeColors(theme);
   const f = FONTS[theme.font];
   return {
     "--bg": c.bg, "--panel": c.panel, "--text": c.text, "--muted": c.muted, "--accent": c.accent, "--line": c.line,
+    ...aura(theme.preset, c.accent),
     "--display": f.display, "--display-style": f.style, "--display-stretch": f.stretch, "--display-weight": String(f.weight),
   };
 }

@@ -15,7 +15,7 @@ const block = z.object({
 const section = z.object({
   id,
   background: z.enum(["default", "dark", "silver", "image"]),
-  bgImage: z.string().max(600).optional(),
+  bgImage: z.string().max(600).nullish().transform((v) => v ?? undefined),
   animation: z.object({ type: z.enum(["none", "fade", "rise", "reveal", "orbit"]), strength: z.enum(["subtle", "bold"]) }),
   blocks: z.array(block).max(80),
 });
@@ -27,7 +27,7 @@ const page = z.object({
   hidden: z.boolean(),
   home: z.boolean(),
   kind: z.enum(["page", "link", "section", "embed"]),
-  url: z.string().max(2000).optional(),
+  url: z.string().max(2000).nullish().transform((v) => v ?? undefined),
   header: z.object({ type: z.enum(["cover", "large", "banner", "title"]), image: z.string().max(600), title: z.string().max(160) }),
   description: z.string().max(300),
   sections: z.array(section).max(60),

@@ -6,21 +6,27 @@
 - Phase 3: product, cart, checkout, test/Razorpay/Stripe payments, orders, tracking, account, search, sitemap.
 - Cosmic hero from the client's reference image (moon, nebulae, orbit rings, original logo).
 
-Checked: type check passes, production build passes, 4 browser purchase tests pass
-(paid order reduces stock by one; failed and cancelled keep the cart; browser prices and unsigned webhooks refused).
+- Glass navbar with the original emblem and wordmark; moon kept clear of it; thicker metallic orbit rings.
+- Phase 4: site editor at /admin/site (text, pictures, blocks, pages, themes, settings, preview, publish,
+  version history, sharing), with its own sign-in.
+- Blue and violet carried through the whole store, drifting clouds, compact footer with email sign-up.
+- Sharper shirt pictures on transparent backgrounds; shirt turn and shorts lettering fixed.
+- Scroll animations run on phones and tablets too.
+- 12 browser tests (buying and editing) pass on the development server.
 
 ## Next
-1. Site editor at /admin/site.
-2. Products, orders, customers, discounts, settings; /admin sign-in.
-3. Animation polish.
-4. Full testing, README.md, OWNER-GUIDE.md, LAUNCH.md, .env.example.
+1. Admin dashboard, products, orders, customers, discounts, settings.
+2. Animation polish.
+3. Full testing on a production build, README.md, OWNER-GUIDE.md, LAUNCH.md, .env.example.
 
 ## Known problems and gaps
-- No admin panel yet, so nothing can be edited from the browser.
-- Local image uploads and Vercel Blob uploads are not built yet.
+- Side navigation mode can be chosen in Settings but the store still shows top navigation.
+- The navbar was built from the written brief; its reference picture has not been received.
+- Vercel Blob uploads are written but not tried with a real token. Local uploads work.
 - Razorpay and Stripe have not been tried with real test keys.
 - Repeated-webhook and valid-signature cases have no tests yet.
-- Lint has not been run.
-- The emblem inside the logo cannot rotate: the logo is one flat picture. Separate rings turn around it.
-- On phones the "Clothing Co." lettering inside the logo is very small. A layered or vector logo would fix both.
-- Screenshots of the whole home page need retaking after the new hero.
+- Lint has not been run. The tests have not been run on a production build yet.
+- Product photos come from small source pictures (the running shirt and the Craft back view most of all).
+  Enlarging them does not add detail: original high-resolution photos are needed for true HD.
+- The emblem inside the hero logo cannot rotate: the logo is one flat picture.
+- On phones the "Clothing Co." lettering inside the logo is very small.

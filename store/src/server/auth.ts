@@ -4,7 +4,6 @@ import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { nextCookies } from "better-auth/next-js";
 import { MongoClient } from "mongodb";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { authSecret, env } from "@/lib/env";
 import { sendEmail } from "./email";
 
@@ -48,6 +47,7 @@ export const isStaff = (u: SessionUser | null) => u?.role === "owner" || u?.role
 /** For admin pages. */
 export async function requireStaff(): Promise<SessionUser> {
   const user = await currentUser();
-  if (!isStaff(user)) redirect("/admin/sign-in");
+  // Loaded here so that command-line scripts can use this file without the page router.
+  if (!isStaff(user)) (await import("next/navigation")).redirect("/admin/sign-in");
   return user!;
 }

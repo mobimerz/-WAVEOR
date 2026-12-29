@@ -28,26 +28,39 @@ function Header({ siteName, nav, settings }: { siteName: string; nav: NavItem[];
   const over = pathname === "/" && settings.navigation.color === "transparent" && !settings.announcement.enabled;
   const main = flat.filter((i) => i.href !== "/cart");
 
+  // The built-in logo is shown as the original emblem and wordmark artwork. A logo or name the owner
+  // chooses replaces them.
+  const emblem = settings.brand.logo === "/seed/banner.webp" ? "/seed/emblem.webp" : settings.brand.logo;
+
   return (
-    <header className={`site-header${over && !open ? " over" : ""}`}>
-      <div className="wrap bar">
-        <Link href="/" className="brand">
-          {settings.brand.logo ? <img src={settings.brand.logo} alt="" width={64} height={36} /> : null}
-          <span>{siteName}</span>
-        </Link>
-        <nav className="desktop-nav" aria-label="Main">{main.map((i) => <NavLink key={i.href + i.title} item={i} pathname={pathname} />)}</nav>
-        {settings.viewerTools.search && (
-          <Link className="icon-btn" href="/search" aria-label="Search">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-          </Link>
-        )}
-        <button type="button" className="icon-btn" data-cart-button onClick={() => openCart(true)} aria-label={`Cart, ${count} items`}>
-          <span style={{ marginRight: 4 }}>Cart</span>
-          <span className="count"><AnimatePresence mode="popLayout" initial={false}><motion.span key={count} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }} style={{ display: "inline-block" }}>{count}</motion.span></AnimatePresence></span>
-        </button>
-        <button type="button" className="icon-btn menu-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Close" : "Menu"}</button>
+    <header className={`site-header${over ? " over" : ""}`}>
+      <div className="wrap">
+        <div className="capsule">
+          <div className="bar">
+            <Link href="/" className="brand" aria-label={`${siteName} home`}>
+              {emblem ? <img className="emblem" src={emblem} alt="" width={44} height={48} /> : null}
+              {siteName === "ØWAVEOR" ? <img className="wordmark" src="/seed/wordmark.webp" alt={siteName} width={172} height={20} /> : <span>{siteName}</span>}
+            </Link>
+            <nav className="desktop-nav" aria-label="Main">{main.map((i) => <NavLink key={i.href + i.title} item={i} pathname={pathname} />)}</nav>
+            <div className="controls">
+              {settings.viewerTools.search && (
+                <Link className="icon-btn search-btn" href="/search" aria-label="Search">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+                </Link>
+              )}
+              <button type="button" className="icon-btn cart-btn" data-cart-button onClick={() => openCart(true)} aria-label={`Cart, ${count} items`}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2" /></svg>
+                <span className="cart-word">Cart</span>
+                <span className="count"><AnimatePresence mode="popLayout" initial={false}><motion.span key={count} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }} style={{ display: "inline-block" }}>{count}</motion.span></AnimatePresence></span>
+              </button>
+              <button type="button" className="icon-btn menu-btn" aria-expanded={open} aria-label={open ? "Close menu" : "Menu"} onClick={() => setOpen(!open)}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d={open ? "M6 6l12 12M18 6 6 18" : "M4 7h16M4 12h16M4 17h16"} /></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        {open && <nav className="mobile-nav" aria-label="Main">{flat.map((i) => <NavLink key={i.href + i.title} item={i} pathname={pathname} onClick={() => setOpen(false)} />)}</nav>}
       </div>
-      {open && <nav className="mobile-nav" aria-label="Main">{flat.map((i) => <NavLink key={i.href + i.title} item={i} pathname={pathname} onClick={() => setOpen(false)} />)}</nav>}
     </header>
   );
 }

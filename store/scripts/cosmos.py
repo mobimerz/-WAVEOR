@@ -6,7 +6,8 @@ from PIL import Image, ImageFilter
 
 rng = np.random.default_rng(11)
 TALL = "tall" in sys.argv
-W, H = (1000, 2160) if TALL else (2400, 1350)
+CLOUDS = "clouds" in sys.argv  # python scripts/cosmos.py clouds
+W, H = (1000, 2160) if TALL else (1200, 1200) if CLOUDS else (2400, 1350)
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
 BLACK, PURPLE, BLUE, SILVER, ICE = [np.array(c, np.float32) / 255 for c in
     ([5, 5, 9], [139, 37, 255], [39, 107, 255], [200, 203, 212], [245, 245, 255])]
@@ -93,7 +94,7 @@ def paint_moon():
     W, H, xx, yy = keep
 
 
-if not TALL:
+if not TALL and not CLOUDS:
     paint_moon()
 
 img = np.ones((H, W, 3), np.float32) * BLACK
@@ -122,6 +123,18 @@ def nebula(img, colour, mask, seed_scale, strength):
 img = nebula(img, PURPLE, np.clip(blob(0.06, 0.66, 0.24, 0.34, -0.3) * 1.25 + blob(0.25, 0.52, 0.16, 0.14, 0.4) * 0.8 + blob(0.24, 0.1, 0.12, 0.2) * 0.45 + blob(0.3, 0.86, 0.2, 0.12, 0.2) * 0.6, 0, 1), 4, 1.15)
 img = nebula(img, BLUE, np.clip(blob(0.95, 0.55, 0.17, 0.30, -0.6) * 1.3 + blob(0.82, 0.8, 0.2, 0.18, -0.5) + blob(0.9, 0.08, 0.14, 0.18) * 0.4, 0, 1), 5, 1.2)
 img = nebula(img, SILVER * 0.55 + PURPLE * 0.2 + BLUE * 0.25, np.clip(blob(0.66, 0.66, 0.16, 0.09, -0.3) + blob(0.4, 0.68, 0.14, 0.08, 0.2), 0, 1), 6, 0.6)
+
+
+if CLOUDS:
+    # Loose wisps on a clear background, laid over the sky and drifted by the page.
+    for name, colour, seed in (("violet", PURPLE, 4), ("blue", BLUE, 5)):
+        dx, dy = fbm(5, 5), fbm(5, 5)
+        mask = np.clip(blob(0.5, 0.5, 0.3, 0.3) * 1.3, 0, 1) * smooth(-np.hypot(xx / W - 0.5, yy / H - 0.5), -0.48, -0.22)
+        cloud = nebula(np.zeros((H, W, 3), np.float32), colour, mask, seed, 1.25)
+        alpha = np.clip(cloud.max(axis=2), 0, 1)
+        rgba = np.dstack([np.clip(cloud / np.maximum(alpha, 1e-3)[..., None], 0, 1), alpha])
+        Image.fromarray((rgba * 255 + 0.5).astype(np.uint8), "RGBA").resize((900, 900), Image.LANCZOS).save(f"public/seed/cloud-{name}.webp", quality=72, method=6)
+    sys.exit()
 
 
 def rock(img, ridge_points, glow, soft):

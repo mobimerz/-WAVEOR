@@ -16,7 +16,7 @@ async function toPayment(page: Page) {
   await expect(page.getByRole("dialog", { name: "Your cart" })).toBeVisible();
   ids.id = await page.evaluate(() => JSON.parse(localStorage.getItem("owaveor-cart")!).state.items[0].productId);
   await page.goto("/checkout");
-  await page.getByLabel("Email").fill("buyer@example.com");
+  await page.getByLabel("Email", { exact: true }).fill("buyer@example.com");
   await page.getByLabel("Full name").fill("Test Buyer");
   await page.getByLabel("Country").selectOption("US");
   await page.getByLabel("Address", { exact: true }).fill("1 Test Street");

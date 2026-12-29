@@ -20,7 +20,9 @@ export function CartPage() {
 
 export function TestPayment({ number, token }: { number: string; token: string }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  // Buttons wake up once the page can answer them, so an early click is not lost.
+  const [busy, setBusy] = useState(true);
+  useEffect(() => setBusy(false), []);
   async function act(action: "succeed" | "fail" | "cancel") {
     setBusy(true);
     await post("/api/checkout/test", { number, token, action });

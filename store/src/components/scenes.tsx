@@ -26,6 +26,7 @@ const FLY = [[-44, -38, 26], [40, -42, 18], [-30, 34, 14], [46, 22, 30], [-48, 4
 export function Signature({ props, catalog, inert }: SceneProps) {
   const root = useRef<HTMLDivElement>(null);
   const product = bySlug(catalog, props.product);
+  const back = product ? view(product, "back") : undefined;
   useGSAP(() => {
     if (inert || !root.current) return;
     const mm = gsap.matchMedia();
@@ -34,8 +35,13 @@ export function Signature({ props, catalog, inert }: SceneProps) {
       const words = new SplitText(q(".sentence"), { type: "words", aria: "auto" });
       const box = root.current!.getBoundingClientRect();
       const tl = gsap.timeline({ scrollTrigger: { trigger: root.current, start: "top top", end: "+=140%", pin: true, scrub: 0.6, anticipatePin: 1, invalidateOnRefresh: true } });
-      tl.to(q(".flipper"), { rotationY: 180, ease: "power1.inOut", duration: 1 }, 0.15)
-        .fromTo(q(".fly-star"), { x: 0, y: 0, scale: 0, opacity: 0 }, {
+      // The shirt turns most of the way, changes to its back, and finishes the turn: it is never seen
+      // edge-on, so there is no moment when it disappears.
+      if (back) tl.to(q(".flipper"), { rotationY: 72, ease: "power1.in", duration: 0.5 }, 0.15)
+        .set(q(".flipper > img:not(.back)"), { opacity: 0 }, 0.65)
+        .set(q(".flipper > img.back"), { opacity: 1 }, 0.65)
+        .fromTo(q(".flipper"), { rotationY: -72 }, { rotationY: 0, ease: "power1.out", duration: 0.5, immediateRender: false }, 0.65);
+      tl.fromTo(q(".fly-star"), { x: 0, y: 0, scale: 0, opacity: 0 }, {
           x: (i) => (FLY[i % FLY.length][0] / 100) * box.width, y: (i) => (FLY[i % FLY.length][1] / 100) * Math.min(box.height, innerHeight),
           scale: 1, opacity: 0.85, rotation: 90, duration: 1, stagger: 0.02, ease: "power2.out",
         }, 0.3)
@@ -46,7 +52,6 @@ export function Signature({ props, catalog, inert }: SceneProps) {
 
   if (!product) return <Missing inert={inert} />;
   const front = view(product, "front") ?? product.images[0];
-  const back = view(product, "back");
   return (
     <div ref={root} className="scene">
       {FLY.map((f, i) => <Star key={i} className="fly-star" size={f[2]} style={{ opacity: 0 }} />)}
@@ -59,8 +64,8 @@ export function Signature({ props, catalog, inert }: SceneProps) {
           </div>
           <div className="flip-stage">
             <div className="flipper">
-              <img src={front.url} alt={front.alt} loading="lazy" style={{ mixBlendMode: "normal" }} />
-              {back && <img className="back" src={back.url} alt={back.alt} loading="lazy" />}
+              <img src={cutOut(front.url)} alt={front.alt} loading="lazy" />
+              {back && <img className="back" src={cutOut(back.url)} alt={back.alt} loading="lazy" />}
             </div>
           </div>
         </div>
@@ -68,6 +73,9 @@ export function Signature({ props, catalog, inert }: SceneProps) {
     </div>
   );
 }
+
+/** The built-in shirt photos have cut-out versions, so the shirt turns with no box around it. */
+const cutOut = (url: string) => url.replace(/^(\/seed\/craft-(?:front|back))\.webp$/, "$1-spin.webp");
 
 /** Paths that follow the silver piping on the supplied front photo (650 by 800). */
 const PIPING = ["M160 452C222 486 258 566 250 738", "M556 452C494 486 458 566 466 738", "M236 76C170 118 120 196 96 318", "M478 76C546 118 598 196 622 318"];
@@ -92,7 +100,7 @@ export function RunStars({ props, catalog, inert }: SceneProps) {
   const front = view(product, "front") ?? product.images[0];
   const back = view(product, "back");
   return (
-    <div ref={root} className="scene" style={{ background: "#0b0c0e" }}>
+    <div ref={root} className="scene">
       <div className="wrap scene-inner">
         <div className="split">
           <div style={{ display: "grid", gap: 20 }}>
@@ -134,7 +142,7 @@ export function WhiteShirts({ props, catalog, currency, inert }: SceneProps) {
   return (
     <div ref={root} className="scene white-scene">
       <div className="wrap scene-inner">
-        <h2 style={{ background: "#dfe2e7", justifySelf: "start", padding: "0 .4em 0 0", margin: 0 }}>{props.title}</h2>
+        <h2 style={{ justifySelf: "start", margin: 0, position: "relative" }}>{props.title}</h2>
         <div className="white-grid">
           <svg className="orbits" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
             {[[470, 130, -14], [430, 190, 8], [380, 90, 24]].map(([rx, ry, r]) => <g key={rx} className="orbit"><ellipse cx="500" cy="300" rx={rx} ry={ry} transform={`rotate(${r} 500 300)`} fill="none" stroke="#1d2026" /></g>)}
@@ -152,7 +160,8 @@ export function CollectionRun({ props, catalog, currency, inert }: SceneProps) {
   useGSAP(() => {
     if (inert) return;
     const mm = gsap.matchMedia();
-    mm.add(`(min-width: 900px) and ${MOTION_OK}`, () => {
+    // Phones and tablets too: scrolling down carries the row sideways.
+    mm.add(MOTION_OK, () => {
       const track = root.current!.querySelector<HTMLElement>(".run-track")!;
       const distance = () => Math.max(0, track.scrollWidth - document.documentElement.clientWidth);
       track.classList.add("pinned");
@@ -203,7 +212,7 @@ export function GymShorts({ props, catalog, inert }: SceneProps) {
         <h2 style={{ margin: 0 }}>{props.title}</h2>
         <div className="floor" style={{ width: "100%" }}>
           <img src={front.url} alt={front.alt} loading="lazy" width={1400} height={933} />
-          {back && <img className="over" src={back.url} alt={back.alt} loading="lazy" style={{ clipPath: "inset(0 100% 0 0)", background: "#000" }} />}
+          {back && <img className="over" src={back.url === "/seed/gym-back.webp" ? "/seed/gym-back-scene.webp" : back.url} alt={back.alt} loading="lazy" style={{ clipPath: "inset(0 100% 0 0)", background: "#000" }} />}
           <span className="smoke" style={{ left: 0 }} /><span className="smoke" style={{ right: 0 }} />
         </div>
         <Link className="btn" href={`/product/${product.slug}`}>{props.button}</Link>

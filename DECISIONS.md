@@ -15,3 +15,5 @@
     direct request, although the first brief ruled them out. The sky is painted by `store/scripts/cosmos.py`
     (no stock or licensed imagery). The rings are SVG and CSS, which replaced the earlier 3D star and removed
     three heavy libraries. The logo is the client's own artwork with its black backing made transparent.
+12. Navbar. A floating glass capsule with violet light on the left and blue on the right, on every page, using
+    the emblem and wordmark cut from the original logo file (never typed text).

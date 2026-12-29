@@ -6,31 +6,55 @@ import type { Props } from "@/lib/types";
 
 /** Two tilted orbits, drawn in the logo's own coordinates (1400 × 788). The logo itself never moves. */
 const ORBITS = [
-  { name: "violet", cx: 640, cy: 424, rx: 752, ry: 372, tilt: -13 },
-  { name: "cobalt", cx: 738, cy: 410, rx: 790, ry: 176, tilt: -17 },
+  { name: "violet", cx: 640, cy: 424, rx: 816, ry: 376, tilt: -13 },
+  { name: "cobalt", cx: 738, cy: 410, rx: 872, ry: 186, tilt: -17 },
 ] as const;
 
-/** Each orbit is split in two, so the far half passes behind the logo and the near half in front. */
-function Orbits({ half }: { half: "far" | "near" }) {
+/** Light and shade along each metal band, left to right. */
+const METAL = {
+  violet: ["#e9dcff", "#8b25ff", "#2a0b57", "#b46bff", "#f5f5ff", "#6a19c9", "#1d0a3d", "#8b25ff", "#c8cbd4"],
+  cobalt: ["#c8cbd4", "#276bff", "#08184a", "#5a95ff", "#f5f5ff", "#1b4fc9", "#061338", "#276bff", "#e2ecff"],
+};
+
+type Orbit = (typeof ORBITS)[number];
+
+/**
+ * One half of one orbit, built up like a solid band: glow, shaded underside, metal body, top highlight,
+ * lit core and fine outer filaments. The far half is drawn behind the logo and the near half in front.
+ */
+function Band({ o, half }: { o: Orbit; half: "far" | "near" }) {
+  const arc = (dx = 0, dy = 0) => half === "far"
+    ? `M ${o.cx - o.rx - dx} ${o.cy} A ${o.rx + dx} ${o.ry + dy} 0 0 1 ${o.cx + o.rx + dx} ${o.cy}`
+    : `M ${o.cx + o.rx + dx} ${o.cy} A ${o.rx + dx} ${o.ry + dy} 0 0 1 ${o.cx - o.rx - dx} ${o.cy}`;
+  const d = arc();
+  const metal = `metal-${o.name}-${half}`;
   return (
-    <svg className={`orbit-layer ${half}`} viewBox="0 0 1400 788" aria-hidden="true">
-      {ORBITS.map((o) => {
-        const d = half === "far"
-          ? `M ${o.cx - o.rx} ${o.cy} A ${o.rx} ${o.ry} 0 0 1 ${o.cx + o.rx} ${o.cy}`
-          : `M ${o.cx + o.rx} ${o.cy} A ${o.rx} ${o.ry} 0 0 1 ${o.cx - o.rx} ${o.cy}`;
-        return (
-          <g key={o.name} className={`orbit ${o.name}`} style={{ transformOrigin: `${o.cx}px ${o.cy}px` }}>
-            <g transform={`rotate(${o.tilt} ${o.cx} ${o.cy})`} fill="none" strokeLinecap="round">
-              <path className="glow" d={d} />
-              <path className="halo" d={d} />
-              <path className="line" d={d} />
-              <path className="core" d={d} />
-              <path className="comet" d={d} pathLength={100} />
-              <path className="spark" d={d} pathLength={100} />
-            </g>
-          </g>
-        );
-      })}
+    <g className={`orbit ${o.name}`} style={{ transformOrigin: `${o.cx}px ${o.cy}px` }}>
+      <linearGradient id={metal} gradientUnits="userSpaceOnUse" x1={o.cx - o.rx} y1={o.cy} x2={o.cx + o.rx} y2={o.cy}>
+        {METAL[o.name].map((colour, i, all) => <stop key={i} offset={i / (all.length - 1)} stopColor={colour} />)}
+      </linearGradient>
+      <g transform={`rotate(${o.tilt} ${o.cx} ${o.cy})`} fill="none" strokeLinecap="butt">
+        <path className="glow" d={d} />
+        <path className="halo" d={d} />
+        <path className="filament" d={arc(34, 22)} />
+        <path className="filament inner" d={arc(-30, -18)} />
+        <path className="filament outer" d={arc(66, 40)} />
+        <path className="under" d={d} transform="translate(0 9)" />
+        <path className="body" d={d} stroke={`url(#${metal})`} />
+        <path className="rim" d={d} transform="translate(0 -9)" />
+        <path className="energy" d={d} />
+        <path className="core" d={d} />
+        <path className="comet" d={d} pathLength={100} />
+        <path className="spark" d={d} pathLength={100} />
+      </g>
+    </g>
+  );
+}
+
+function Orbits({ half, only }: { half: "far" | "near"; only?: Orbit["name"] }) {
+  return (
+    <svg className={`orbit-layer ${half}${only ? ` ${only}-only` : ""}`} viewBox="0 0 1400 788" aria-hidden="true">
+      {ORBITS.filter((o) => !only || o.name === only).map((o) => <Band key={o.name} o={o} half={half} />)}
     </svg>
   );
 }
@@ -71,10 +95,17 @@ export function CosmicHero({ props, inert }: { props: Props; inert?: boolean }) 
   return (
     <div ref={root} className="scene hero cosmic" style={sky}>
       <div className="hero-sky" aria-hidden="true" />
+      {!own && (
+        <div className="hero-clouds" aria-hidden="true">
+          <i className="cloud violet one" /><i className="cloud violet two" /><i className="cloud blue one" /><i className="cloud blue two" />
+        </div>
+      )}
       <div className="hero-stage">
         {/* Centred on the logo, so it sits behind it at every screen size. */}
+        {/* The violet orbit passes behind the moon; the blue one crosses in front of it. */}
+        <Orbits half="far" only="violet" />
         {!own && <img className="hero-moon" src="/seed/moon.webp" alt="" width={1200} height={1200} />}
-        <Orbits half="far" />
+        <Orbits half="far" only="cobalt" />
         <svg className="emblem-ring" viewBox="0 0 1400 788" aria-hidden="true">
           <defs>
             <linearGradient id="chrome-ring" x1="0" y1="0" x2="1" y2="1">
