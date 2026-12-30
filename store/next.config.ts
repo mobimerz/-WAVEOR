@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   agentRules: false,
   poweredByHeader: false,
-  serverExternalPackages: ["mongodb-memory-server"],
+  serverExternalPackages: ["mysql2"],
   images: { remotePatterns: [{ protocol: "https", hostname: "**.public.blob.vercel-storage.com" }] },
   // Hostinger blocks the loopback connections that Turbopack child processes need.
   experimental: { turbopackPluginRuntimeStrategy: "workerThreads" },

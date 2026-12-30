@@ -1,21 +1,19 @@
-import { MongoClient } from "mongodb";
-import { env } from "@/lib/env";
 import { fromMinor } from "@/lib/money";
 import { requireOwner } from "@/server/auth";
 import { storeSettings } from "@/server/catalog";
+import { accounts } from "@/server/db";
 import { paymentStatus, recentEmails, SOCIALS } from "@/server/admin";
 import { SettingsForm, Staff, type SettingsDraft } from "@/components/admin/panel/Settings";
 import { Day } from "@/components/admin/panel/common";
 import { CardHead, PageHead } from "@/components/admin/panel/icons";
 
 export const metadata = { title: "Settings" };
-const cache = globalThis as unknown as { _staffClient?: MongoClient };
 
 export default async function Settings() {
   const me = await requireOwner();
   const [s, emails, people] = await Promise.all([
     storeSettings(), recentEmails(),
-    (cache._staffClient ??= new MongoClient(env.mongoUri)).db().collection<{ email: string; role?: string }>("user").find({ role: { $in: ["owner", "editor"] } }).toArray(),
+    accounts.list("staff"),
   ]);
   const pay = paymentStatus();
   const social = (s.social ?? {}) as Record<string, string>;

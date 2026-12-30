@@ -15,10 +15,10 @@ const BUILT_IN = ["logo-hero", "emblem", "cloud-violet", "cloud-blue", "banner",
 export async function listMedia() {
   await db();
   const [uploads, products] = await Promise.all([
-    Media.find().sort({ createdAt: -1 }).limit(300).lean(),
-    Product.find({}, { images: 1 }).lean(),
+    Media.findLight({}, { sort: [["createdAt", "DESC"]], limit: 300 }),
+    Product.find(),
   ]);
-  const urls = [...uploads.map((m) => m.url), ...products.flatMap((p) => p.images.map((i) => i.url!)), ...BUILT_IN.map((n) => `/seed/${n}.webp`)];
+  const urls = [...uploads.map((m) => m.url), ...products.flatMap((p) => p.images.map((i) => i.url)), ...BUILT_IN.map((n) => `/seed/${n}.webp`)];
   return { urls: [...new Set(urls)], blob: usesBlob() };
 }
 

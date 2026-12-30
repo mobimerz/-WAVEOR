@@ -11,7 +11,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
   if (!testPaymentsAllowed((await headers()).get("host"))) notFound();
   const { order: number = "", token = "" } = await searchParams;
   await db();
-  const order = await Order.findOne({ number, token }).lean();
+  const order = await Order.findOne({ number: String(number), token: String(token) });
   if (!order) notFound();
   return (
     <div className="wrap" style={{ paddingBlock: 48, maxWidth: 520 }}>

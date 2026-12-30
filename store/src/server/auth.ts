@@ -1,20 +1,17 @@
 import "server-only";
-import { betterAuth } from "better-auth";
-import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
-import { MongoClient } from "mongodb";
 import { headers } from "next/headers";
 import { authSecret, env } from "@/lib/env";
+import { db, pool } from "./db";
 import { sendEmail } from "./email";
 
-const cache = globalThis as unknown as { _authClient?: MongoClient };
-const client = (cache._authClient ??= new MongoClient(env.mongoUri));
-
-function create() {
-  return betterAuth({
+/** Also used by the database setup, which makes the sign-in tables from it. */
+export function authOptions() {
+  return {
     baseURL: env.siteUrl,
     secret: authSecret(),
-    database: mongodbAdapter(client.db()),
+    database: pool(),
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
@@ -26,8 +23,9 @@ function create() {
     user: { additionalFields: { role: { type: "string", defaultValue: "customer", input: false } } },
     rateLimit: { enabled: true, window: 60, max: 100, customRules: { "/sign-in/email": { window: 60, max: 10 }, "/sign-up/email": { window: 60, max: 10 } } },
     plugins: [nextCookies()],
-  });
+  } satisfies BetterAuthOptions;
 }
+const create = () => betterAuth(authOptions());
 
 let instance: ReturnType<typeof create> | undefined;
 export const auth = () => (instance ??= create());
@@ -36,6 +34,7 @@ export type Role = "owner" | "editor" | "customer";
 export interface SessionUser { id: string; email: string; name: string; role: Role }
 
 export async function currentUser(): Promise<SessionUser | null> {
+  await db();
   const session = await auth().api.getSession({ headers: await headers() });
   if (!session) return null;
   const u = session.user as typeof session.user & { role?: Role };

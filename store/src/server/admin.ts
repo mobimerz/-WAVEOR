@@ -1,22 +1,22 @@
 import "server-only";
-import mongoose from "mongoose";
 import { z } from "zod";
 import { countryName } from "@/lib/countries";
 import { env } from "@/lib/env";
 import { uniqueSlug } from "@/lib/id";
 import { formatMoney, toMinor } from "@/lib/money";
-import { ALL_SIZES, CATEGORIES } from "@/lib/types";
+import { ALL_SIZES, CATEGORIES, type Address } from "@/lib/types";
 import { getSite, storeSettings } from "./catalog";
-import { db } from "./db";
+import { accounts, db } from "./db";
 import { sendEmail } from "./email";
 import { HttpError } from "./http";
-import { Discount, Email, Order, Product, StoreSettings, Subscriber } from "./models";
+import { Discount, Email, Order, Product, StoreSettings, Subscriber, type OrderDoc } from "./models";
 import { activeProvider, providers } from "./payments";
-import { asPayment } from "./orders";
+import { asPayment, changeStock } from "./orders";
 import { ensureSeed } from "./seed";
+import { isId, type Where } from "./table";
 
 const ready = async () => { await db(); await ensureSeed(); };
-const oid = (id: string) => { if (!/^[a-f0-9]{24}$/.test(id)) throw new HttpError(404, "That no longer exists."); return id; };
+const oid = (id: string) => { if (!isId(id)) throw new HttpError(404, "That no longer exists."); return id; };
 const money = (value: string, label: string) => {
   const n = toMinor(value, env.currency);
   if (value.trim() === "" || n === null) throw new HttpError(422, `${label}: enter a number, such as 25 or 25.50.`);
@@ -32,7 +32,7 @@ export const STATUS_LABEL: Record<string, string> = {
 
 export async function waitingOrders() {
   await ready();
-  return Order.countDocuments({ status: { $in: ["paid", "packed"] } });
+  return Order.count({ status: { in: ["paid", "packed"] } });
 }
 
 export async function dashboard() {
@@ -40,14 +40,14 @@ export async function dashboard() {
   const settings = await storeSettings();
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
   const [toHandle, today, products, demo, site] = await Promise.all([
-    Order.find({ paidAt: { $ne: null }, $or: [{ status: { $in: ["paid", "packed"] } }, { needsAttention: { $ne: "" }, status: { $ne: "refunded" } }] }).sort({ paidAt: 1 }).limit(50).lean(),
-    Order.find({ paidAt: { $gte: midnight }, status: { $ne: "refunded" } }, { total: 1 }).lean(),
-    Product.find({ status: "published" }).lean(),
-    Product.countDocuments({ demoPrice: true, status: "published" }),
+    Order.find([{ paidAt: { not: null }, status: { in: ["paid", "packed"] } }, { paidAt: { not: null }, needsAttention: { not: "" }, status: { not: "refunded" } }], { sort: [["paidAt", "ASC"]], limit: 50 }),
+    Order.findLight({ paidAt: { gte: midnight }, status: { not: "refunded" } }),
+    Product.find({ status: "published" }),
+    Product.count({ demoPrice: true, status: "published" }),
     getSite("published"),
   ]);
   const from = new Date(midnight); from.setDate(from.getDate() - 6);
-  const paid = await Order.find({ paidAt: { $gte: from }, status: { $ne: "refunded" } }, { total: 1, paidAt: 1 }).lean();
+  const paid = await Order.findLight({ paidAt: { gte: from }, status: { not: "refunded" } });
   const week = Array.from({ length: 7 }, (_, i) => {
     const day = new Date(from); day.setDate(day.getDate() + i);
     const value = paid.filter((o) => o.paidAt!.toDateString() === day.toDateString()).reduce((n, o) => n + (o.total ?? 0), 0);
@@ -55,7 +55,7 @@ export async function dashboard() {
   });
   const low = products.flatMap((p) => p.sizes
     .filter((s) => (s.stock ?? 0) <= settings.lowStock)
-    .map((s) => ({ id: String(p._id), name: p.name, size: `${s.group} ${s.label}`, stock: s.stock ?? 0 })))
+    .map((s) => ({ id: p.id, name: p.name, size: `${s.group} ${s.label}`, stock: s.stock ?? 0 })))
     .sort((a, b) => a.stock - b.stock);
 
   const provider = activeProvider();
@@ -115,42 +115,42 @@ export async function saveProduct(input: z.infer<typeof productInput>, id?: stri
     status: input.status, releaseAt: input.releaseAt ? new Date(input.releaseAt) : null,
   };
   if (!id) {
-    const taken = new Set((await Product.find({}, { slug: 1 }).lean()).map((p) => p.slug));
+    const taken = new Set((await Product.findLight()).map((p) => p.slug));
     const made = await Product.create({ ...data, slug: uniqueSlug(input.name, taken), demoPrice: false, sort: -Math.floor(Date.now() / 1000) });
-    return String(made._id);
+    return made.id;
   }
-  const current = await Product.findById(oid(id));
+  const current = await Product.findOne({ id: oid(id) });
   if (!current) throw new HttpError(404, "That product was deleted.");
   // A demo price stops being one only when the owner changes it or says it is real.
   const demoPrice = current.demoPrice && price === current.price && !input.realPrice;
-  const done = await Product.updateOne({ _id: id, updatedAt: input.updatedAt ? new Date(input.updatedAt) : current.get("updatedAt") }, { $set: { ...data, demoPrice } });
-  if (!done.matchedCount) throw new HttpError(409, "This product changed while you were editing (a sale or another person). Reload the page and try again.");
+  const done = await Product.update({ id, updatedAt: input.updatedAt ? new Date(input.updatedAt) : current.updatedAt }, { ...data, demoPrice });
+  if (!done) throw new HttpError(409, "This product changed while you were editing (a sale or another person). Reload the page and try again.");
   return id;
 }
 
 export async function duplicateProduct(id: string) {
   await ready();
-  const from = await Product.findById(oid(id)).lean();
+  const from = await Product.findOne({ id: oid(id) });
   if (!from) throw new HttpError(404, "That product was deleted.");
-  const taken = new Set((await Product.find({}, { slug: 1 }).lean()).map((p) => p.slug));
+  const taken = new Set((await Product.findLight()).map((p) => p.slug));
   const { name, category, description, price, compareAt, demoPrice, images, collections } = from;
   const made = await Product.create({
     name: `${name} copy`, slug: uniqueSlug(`${name} copy`, taken), category, description, price, compareAt, demoPrice, images, collections,
     sizes: from.sizes.map((s) => ({ key: s.key, group: s.group, label: s.label, stock: 0 })), status: "draft", sort: from.sort,
   });
-  return String(made._id);
+  return made.id;
 }
 
 export async function deleteProduct(id: string) {
   await ready();
-  await Product.deleteOne({ _id: oid(id) });
+  await Product.remove(oid(id));
 }
 
 export async function listProducts() {
   await ready();
   const settings = await storeSettings();
-  return (await Product.find().sort({ sort: 1, createdAt: -1 }).lean()).map((p) => ({
-    id: String(p._id), name: p.name, category: p.category, image: p.images[0]?.url ?? "",
+  return (await Product.find({}, { sort: [["sort", "ASC"], ["createdAt", "DESC"]] })).map((p) => ({
+    id: p.id, name: p.name, category: p.category, image: p.images[0]?.url ?? "",
     price: formatMoney(p.price, env.currency), demo: !!p.demoPrice,
     stock: p.sizes.reduce((n, s) => n + (s.stock ?? 0), 0),
     low: p.sizes.some((s) => (s.stock ?? 0) <= settings.lowStock),
@@ -160,46 +160,41 @@ export async function listProducts() {
 
 export async function getProduct(id: string) {
   await ready();
-  return /^[a-f0-9]{24}$/.test(id) ? Product.findById(id).lean() : null;
+  return isId(id) ? Product.findOne({ id }) : null;
 }
 
 /* ---------- Orders ---------- */
 
-type OrderLean = Awaited<ReturnType<typeof Order.findOne>> extends infer D ? NonNullable<D> : never;
-function orderRow(o: unknown) {
-  const x = o as OrderLean;
+function orderRow(x: OrderDoc) {
   return {
-    id: String(x._id), number: x.number, name: x.name ?? "", email: x.email, status: x.status,
+    id: x.id, number: x.number, name: x.name ?? "", email: x.email, status: x.status,
     label: STATUS_LABEL[x.status] ?? x.status, total: formatMoney(x.total ?? 0, x.currency ?? env.currency),
-    date: (x.paidAt ?? x.get?.("createdAt") ?? (x as unknown as { createdAt: Date }).createdAt).toISOString(),
+    date: (x.paidAt ?? x.createdAt).toISOString(),
     items: x.items.reduce((n, i) => n + (i.qty ?? 0), 0), attention: x.needsAttention ?? "", test: !!x.testMode,
   };
 }
 
 export const ORDER_VIEWS = {
-  handle: ["To handle", { status: { $in: ["paid", "packed"] } }],
-  all: ["All paid", { paidAt: { $ne: null } }],
+  handle: ["To handle", { status: { in: ["paid", "packed"] } }],
+  all: ["All paid", { paidAt: { not: null } }],
   shipped: ["Shipped", { status: "shipped" }],
   delivered: ["Delivered", { status: "delivered" }],
   refunded: ["Refunded", { status: "refunded" }],
   unpaid: ["Unpaid", { paidAt: null }],
-} as const;
+} satisfies Record<string, [string, Where<OrderDoc>]>;
 
 export async function listOrders(view: string, search: string) {
   await ready();
-  const filter: Record<string, unknown> = { ...(ORDER_VIEWS[view as keyof typeof ORDER_VIEWS] ?? ORDER_VIEWS.handle)[1] };
-  let q: Record<string, unknown> = filter;
   const term = search.trim().slice(0, 100);
-  if (term) {
-    const re = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-    q = { $or: [{ number: re }, { email: re }, { name: re }] };
-  }
-  return (await Order.find(q).sort({ createdAt: -1 }).limit(200).lean()).map(orderRow);
+  const filter: Where<OrderDoc> | Where<OrderDoc>[] = term
+    ? [{ number: { contains: term } }, { email: { contains: term } }, { name: { contains: term } }]
+    : (ORDER_VIEWS[view as keyof typeof ORDER_VIEWS] ?? ORDER_VIEWS.handle)[1];
+  return (await Order.find(filter, { sort: [["createdAt", "DESC"]], limit: 200 })).map(orderRow);
 }
 
 export async function getOrder(id: string) {
   await ready();
-  return /^[a-f0-9]{24}$/.test(id) ? Order.findById(id).lean() : null;
+  return isId(id) ? Order.findOne({ id }) : null;
 }
 
 export const orderInput = z.object({
@@ -211,15 +206,20 @@ export const orderInput = z.object({
 
 export async function updateOrder(id: string, input: z.infer<typeof orderInput>) {
   await ready();
-  const order = await Order.findById(oid(id));
-  if (!order) throw new HttpError(404, "That order no longer exists.");
-  if (input.status && (!order.paidAt || order.status === "refunded")) throw new HttpError(409, "Only a paid order can move to packing and shipping.");
-  const shippedNow = input.status === "shipped" && order.status !== "shipped";
-  if (input.tracking !== undefined) order.tracking = input.tracking;
-  if (input.notes !== undefined) order.notes = input.notes;
-  if (input.status) order.status = input.status;
-  if (input.clearAttention) order.needsAttention = "";
-  await order.save();
+  const before = await Order.findOne({ id: oid(id) });
+  if (!before) throw new HttpError(404, "That order no longer exists.");
+  if (input.status && (!before.paidAt || before.status === "refunded")) throw new HttpError(409, "Only a paid order can move to packing and shipping.");
+  let shippedNow = false;
+  const order = await Order.update({ id }, (now) => {
+    // Checked again on the locked order, in case a refund went through a moment ago.
+    if (input.status && now.status === "refunded") return null;
+    shippedNow = input.status === "shipped" && now.status !== "shipped";
+    return {
+      ...(input.tracking !== undefined && { tracking: input.tracking }), ...(input.notes !== undefined && { notes: input.notes }),
+      ...(input.status && { status: input.status }), ...(input.clearAttention && { needsAttention: "" }),
+    };
+  });
+  if (!order) throw new HttpError(409, "That order changed just now. Reload the page and try again.");
   if (shippedNow) {
     await sendEmail(order.email, `Order ${order.number} is on its way`,
       `Hello ${order.name},\n\nYour order has been sent.${order.tracking ? `\nTracking: ${order.tracking}` : ""}\n\nSee it here: ${env.siteUrl}/order/${order.number}?token=${order.token}`);
@@ -229,12 +229,11 @@ export async function updateOrder(id: string, input: z.infer<typeof orderInput>)
 export async function refundOrder(id: string, restock: boolean) {
   await ready();
   // The claim stops two clicks from refunding twice.
-  const order = await Order.findOneAndUpdate(
-    { _id: oid(id), paidAt: { $ne: null }, status: { $ne: "refunded" }, refundStartedAt: null },
-    { $set: { refundStartedAt: new Date() } }, { returnDocument: "after" },
+  const order = await Order.update(
+    { id: oid(id), paidAt: { not: null }, status: { not: "refunded" }, refundStartedAt: null }, { refundStartedAt: new Date() },
   );
   if (!order) throw new HttpError(409, "This order cannot be refunded, or a refund is already under way.");
-  const release = () => Order.updateOne({ _id: order._id }, { $set: { refundStartedAt: null } });
+  const release = () => Order.update({ id }, { refundStartedAt: null });
   const provider = providers[order.provider as keyof typeof providers];
   if (!provider || (order.provider !== "test" && (!provider.configured || provider.live === !!order.testMode))) {
     await release();
@@ -245,13 +244,11 @@ export async function refundOrder(id: string, restock: boolean) {
     await release();
     throw new HttpError(502, "The payment company did not accept the refund. Nothing was changed. Check their dashboard.");
   }
-  order.status = "refunded";
-  order.needsAttention = "";
-  await order.save();
+  await Order.update({ id }, { status: "refunded", needsAttention: "" });
   if (restock) {
     for (const item of order.items) {
       if (order.unfilled?.includes(`${item.productId}:${item.sizeKey}`)) continue;
-      await Product.updateOne({ _id: item.productId, "sizes.key": item.sizeKey }, { $inc: { "sizes.$.stock": item.qty! } });
+      await changeStock(item.productId, item.sizeKey, item.qty);
     }
   }
   await sendEmail(order.email, `Order ${order.number} refunded`, `Hello ${order.name},\n\nWe have refunded ${formatMoney(order.total!, order.currency!)}. It goes back the way you paid.`);
@@ -262,10 +259,10 @@ const cell = (v: unknown) => { const s = String(v ?? ""); return `"${(/^[=+\-@\t
 
 export async function ordersCsv() {
   await ready();
-  const orders = await Order.find({ paidAt: { $ne: null } }).sort({ paidAt: -1 }).limit(10000).lean();
+  const orders = await Order.find({ paidAt: { not: null } }, { sort: [["paidAt", "DESC"]], limit: 10000 });
   const head = ["Order", "Paid on", "Status", "Name", "Email", "Items", "Total", "Currency", "Address", "Country", "Phone", "Tracking", "Test order"];
   const rows = orders.map((o) => {
-    const a = (o.address ?? {}) as Record<string, string>;
+    const a: Partial<Address> = o.address ?? {};
     return [o.number, o.paidAt!.toISOString(), STATUS_LABEL[o.status], o.name, o.email,
       o.items.map((i) => `${i.qty} x ${i.name} (${i.sizeLabel})`).join("; "), (o.total! / 100).toFixed(2), o.currency,
       [a.line1, a.line2, a.city, a.region, a.postalCode].filter(Boolean).join(", "), countryName(a.country ?? ""), a.phone, o.tracking, o.testMode ? "yes" : "no"];
@@ -277,16 +274,16 @@ export async function ordersCsv() {
 
 export async function listCustomers() {
   await ready();
-  const [paid, accounts, subscribers] = await Promise.all([
-    Order.aggregate<{ _id: string; name: string; orders: number; spent: number; last: Date }>([
-      { $match: { paidAt: { $ne: null }, status: { $ne: "refunded" } } }, { $sort: { paidAt: 1 } },
-      { $group: { _id: "$email", name: { $last: "$name" }, orders: { $sum: 1 }, spent: { $sum: "$total" }, last: { $last: "$paidAt" } } },
-    ]),
-    mongoose.connection.db!.collection<{ email: string; name: string; role?: string }>("user").find({ role: { $nin: ["owner", "editor"] } }).toArray(),
-    Subscriber.find().sort({ createdAt: -1 }).limit(1000).lean(),
+  const [paid, signedUp, subscribers] = await Promise.all([
+    Order.findLight({ paidAt: { not: null }, status: { not: "refunded" } }, { sort: [["paidAt", "ASC"]] }),
+    accounts.list("customers"),
+    Subscriber.findLight({}, { sort: [["createdAt", "DESC"]], limit: 1000 }),
   ]);
-  const people = new Map(accounts.map((u) => [u.email, { email: u.email, name: u.name, orders: 0, spent: 0, last: "", account: true }]));
-  for (const p of paid) people.set(p._id, { email: p._id, name: p.name, orders: p.orders, spent: p.spent, last: p.last.toISOString(), account: people.has(p._id) });
+  const people = new Map(signedUp.map((u) => [u.email, { email: u.email, name: u.name, orders: 0, spent: 0, last: "", account: true }]));
+  for (const o of paid) {
+    const p = people.get(o.email) ?? { email: o.email, name: o.name, orders: 0, spent: 0, last: "", account: false };
+    people.set(o.email, { ...p, name: o.name, orders: p.orders + 1, spent: p.spent + o.total, last: o.paidAt!.toISOString() });
+  }
   return {
     customers: [...people.values()].sort((a, b) => b.spent - a.spent).slice(0, 500).map((c) => ({ ...c, spent: formatMoney(c.spent, env.currency) })),
     subscribers: subscribers.map((s) => s.email),
@@ -306,7 +303,6 @@ export const discountInput = z.object({
 
 export async function createDiscount(input: z.infer<typeof discountInput>) {
   await ready();
-  await Discount.init();
   let value: number;
   if (input.type === "percent") {
     value = Number(input.value);
@@ -315,22 +311,22 @@ export async function createDiscount(input: z.infer<typeof discountInput>) {
     value = money(input.value, "Amount off");
     if (value <= 0) throw new HttpError(422, "The amount off must be above zero.");
   }
-  if (await Discount.exists({ code: input.code })) throw new HttpError(409, "You already have a code with that name.");
-  await Discount.create({
+  const made = await Discount.createIfNew({
     code: input.code, type: input.type, value,
     minSubtotal: input.minSubtotal.trim() ? money(input.minSubtotal, "Minimum order") : 0,
     usageLimit: input.usageLimit ? Number(input.usageLimit) : null,
     expiresAt: input.expires ? new Date(`${input.expires}T23:59:59`) : null,
   });
+  if (!made) throw new HttpError(409, "You already have a code with that name.");
 }
 
-export async function setDiscount(id: string, active: boolean) { await ready(); await Discount.updateOne({ _id: oid(id) }, { $set: { active } }); }
-export async function deleteDiscount(id: string) { await ready(); await Discount.deleteOne({ _id: oid(id) }); }
+export async function setDiscount(id: string, active: boolean) { await ready(); await Discount.update({ id: oid(id) }, { active }); }
+export async function deleteDiscount(id: string) { await ready(); await Discount.remove(oid(id)); }
 
 export async function listDiscounts() {
   await ready();
-  return (await Discount.find().sort({ createdAt: -1 }).lean()).map((d) => ({
-    id: String(d._id), code: d.code, active: !!d.active,
+  return (await Discount.find({}, { sort: [["createdAt", "DESC"]] })).map((d) => ({
+    id: d.id, code: d.code, active: !!d.active,
     off: d.type === "percent" ? `${d.value}% off` : `${formatMoney(d.value, env.currency)} off`,
     min: d.minSubtotal ? formatMoney(d.minSubtotal, env.currency) : "",
     used: `${d.used}${d.usageLimit != null ? ` of ${d.usageLimit}` : ""}`,
@@ -360,7 +356,7 @@ export const settingsInput = z.object({
 export async function saveSettings(input: z.infer<typeof settingsInput>) {
   await ready();
   const shippingRates = input.shippingRates.map((r) => ({ name: r.name, countries: r.countries, amount: money(r.amount, `${r.name}: cost`), freeOver: r.freeOver.trim() ? money(r.freeOver, `${r.name}: free over`) : null }));
-  await StoreSettings.updateOne({ key: "store" }, { $set: { ...input, shippingRates } });
+  await StoreSettings.update({ key: "store" }, { ...input, shippingRates });
 }
 
 export function paymentStatus() {
@@ -376,7 +372,7 @@ export function paymentStatus() {
 export async function recentEmails() {
   await db();
   // Subjects only: the message bodies hold private links.
-  return (await Email.find().sort({ createdAt: -1 }).limit(15).lean()).map((e) => ({
-    to: e.to ?? "", subject: e.subject ?? "", sent: !!e.sent, at: (e as unknown as { createdAt: Date }).createdAt.toISOString(),
+  return (await Email.findLight({}, { sort: [["createdAt", "DESC"]], limit: 15 })).map((e) => ({
+    to: e.to ?? "", subject: e.subject ?? "", sent: !!e.sent, at: e.createdAt.toISOString(),
   }));
 }

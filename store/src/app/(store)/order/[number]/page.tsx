@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatMoney } from "@/lib/money";
 import { countryName } from "@/lib/countries";
-import type { Address } from "@/lib/types";
 import { currentUser, isStaff } from "@/server/auth";
 import { db } from "@/server/db";
 import { Order } from "@/server/models";
@@ -24,11 +23,11 @@ const TEXT: Record<string, [string, string]> = {
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ token?: string; session_id?: string }> }) {
   const [{ number }, q, user] = await Promise.all([params, searchParams, currentUser()]);
   await db();
-  const order = await Order.findOne({ number }).lean();
+  const order = await Order.findOne({ number });
   // Only the holder of the private link, the account that ordered, or staff may see it.
   if (!order || !(q.token === order.token || (user && order.userId === user.id) || isStaff(user))) notFound();
   const money = (n: number) => formatMoney(n, order.currency!);
-  const address = order.address as Address;
+  const address = order.address;
   const [title, note] = TEXT[order.status] ?? TEXT.pending;
   const unpaid = order.status === "failed" || order.status === "cancelled";
   return (

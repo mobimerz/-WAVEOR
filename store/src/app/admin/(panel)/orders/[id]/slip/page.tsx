@@ -15,7 +15,7 @@ export default async function Slip({ params }: { params: Promise<{ id: string }>
   const a = o.address as Address;
   return (
     <>
-      <div className="a-row no-print"><Link className="a-btn" href={`/admin/orders/${String(o._id)}`}>Back to order</Link><PrintButton /></div>
+      <div className="a-row no-print"><Link className="a-btn" href={`/admin/orders/${o.id}`}>Back to order</Link><PrintButton /></div>
       <article className="a-card a-slip">
         <h1>{site.data.siteName}</h1>
         <p>Packing slip · Order {o.number}{o.testMode ? " · TEST ORDER" : ""}</p>

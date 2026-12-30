@@ -14,13 +14,12 @@ export const PUT = adminApi(async (request, user) => {
   const b = await body(request, z.object({ data: z.unknown(), revision: z.number().int(), force: z.boolean().default(false) }));
   const data = cleanSite(b.data);
   await getSite("draft");
-  const saved = await Site.findOneAndUpdate(
+  const saved = await Site.update(
     { key: "draft", ...(b.force ? {} : { revision: b.revision }) },
-    { $set: { data, updatedBy: user.name }, $inc: { revision: 1 } },
-    { returnDocument: "after" },
-  ).lean();
+    (site) => ({ data, updatedBy: user.name, revision: site.revision + 1 }),
+  );
   if (!saved) {
-    const current = await Site.findOne({ key: "draft" }).lean();
+    const current = await Site.findOne({ key: "draft" });
     throw new HttpError(409, `${current?.updatedBy ?? "Someone"} changed the site while you were editing.`);
   }
   return { revision: saved.revision };

@@ -13,14 +13,15 @@ export const POST = api(async (request) => {
   await db();
   let next = b.items;
   if (b.mode === "merge") {
-    const saved = (await Cart.findOne({ userId: user.id }).lean())?.items ?? [];
+    const saved = (await Cart.findOne({ userId: user.id }))?.items ?? [];
     const out = new Map(b.items.map((i) => [`${i.productId}:${i.sizeKey}`, i]));
     for (const s of saved) {
       const key = `${s.productId}:${s.sizeKey}`;
-      if (!out.has(key)) out.set(key, { productId: s.productId!, sizeKey: s.sizeKey!, qty: s.qty! });
+      if (!out.has(key)) out.set(key, s);
     }
     next = [...out.values()];
   }
-  await Cart.updateOne({ userId: user.id }, { $set: { items: next } }, { upsert: true });
+  await Cart.createIfNew({ userId: user.id });
+  await Cart.update({ userId: user.id }, { items: next });
   return { items: next };
 });

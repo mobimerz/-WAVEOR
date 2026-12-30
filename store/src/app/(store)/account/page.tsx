@@ -12,7 +12,7 @@ export default async function Account() {
   const user = await currentUser();
   if (!user) return <><div className="wrap" style={{ paddingBlock: 48 }}><AuthForms google={!!(env.google.id && env.google.secret)} /></div><SystemExtras slug="account" /></>;
   await db();
-  const orders = await Order.find({ userId: user.id, paidAt: { $ne: null } }).sort({ createdAt: -1 }).limit(50).lean();
+  const orders = await Order.find({ userId: user.id, paidAt: { not: null } }, { sort: [["createdAt", "DESC"]], limit: 50 });
   return (
     <>
       <div className="wrap" style={{ paddingBlock: 48, display: "grid", gap: 16, maxWidth: 720 }}>

@@ -17,3 +17,6 @@
     three heavy libraries. The logo is the client's own artwork with its black backing made transparent.
 12. Navbar. A floating glass capsule with violet light on the left and blue on the right, on every page, using
     the emblem and wordmark cut from the original logo file (never typed text).
+13. Database. MySQL/MariaDB through `DATABASE_URL`, so everything stays on Hostinger. It replaced MongoDB on the
+    owner's request. Tables are made on first start. On a Windows computer with XAMPP, `npm run dev` and
+    `npm start` run their own local database when `DATABASE_URL` is empty.

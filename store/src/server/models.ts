@@ -1,104 +1,70 @@
-import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
+import "server-only";
+import type { Address, CartItem, ProductImage, SiteData, SizeStock } from "@/lib/types";
+import { Table, type Base } from "./table";
 
-function model<S extends Schema>(name: string, schema: S) {
-  if (process.env.NODE_ENV === "development" && mongoose.models[name]) mongoose.deleteModel(name);
-  return (mongoose.models[name] as Model<InferSchemaType<S>>) || mongoose.model<InferSchemaType<S>>(name, schema as never);
+export interface ProductDoc extends Base {
+  name: string; slug: string; category: string; description: string;
+  price: number; compareAt: number | null; demoPrice: boolean;
+  images: ProductImage[]; sizes: SizeStock[]; collections: string[];
+  status: string; releaseAt: Date | null; sort: number;
 }
-const opts = { timestamps: true, minimize: false } as const;
+export const Product = new Table<ProductDoc, "name" | "slug" | "category" | "demoPrice" | "status" | "releaseAt" | "sort">(
+  "store_products",
+  { name: "text", slug: "id", category: "id", demoPrice: "bool", status: "id", releaseAt: "date", sort: "int" },
+  () => ({ description: "", compareAt: null, demoPrice: false, images: [], sizes: [], collections: [], status: "draft", releaseAt: null, sort: 0 }),
+  { unique: ["slug"], index: ["status"] },
+);
 
-const productSchema = new Schema({
-  name: { type: String, required: true },
-  slug: { type: String, required: true, unique: true },
-  category: { type: String, required: true, index: true },
-  description: { type: String, default: "" },
-  price: { type: Number, required: true },
-  compareAt: { type: Number, default: null },
-  demoPrice: { type: Boolean, default: false },
-  images: [{ _id: false, url: String, alt: String, role: String }],
-  sizes: [{ _id: false, key: String, group: String, label: String, stock: Number }],
-  collections: [String],
-  status: { type: String, default: "draft", index: true },
-  releaseAt: { type: Date, default: null },
-  sort: { type: Number, default: 0 },
-}, opts);
+export interface SiteDoc extends Base { key: string; revision: number; data: SiteData; updatedBy: string | null }
+export const Site = new Table<SiteDoc, "key" | "revision">("store_site", { key: "id", revision: "int" }, () => ({ revision: 1, updatedBy: null }), { unique: ["key"] });
 
-const siteSchema = new Schema({
-  key: { type: String, required: true, unique: true },
-  revision: { type: Number, default: 1 },
-  data: { type: Schema.Types.Mixed, required: true },
-  updatedBy: String,
-}, opts);
+export interface VersionDoc extends Base { data: SiteData; label: string; by: string }
+export const Version = new Table<VersionDoc, "label" | "by">("store_versions", { label: "text", by: "text" }, () => ({}), { index: [] });
 
-const versionSchema = new Schema({
-  data: { type: Schema.Types.Mixed, required: true },
-  label: String,
-  by: String,
-}, opts);
-
-const orderSchema = new Schema({
-  number: { type: String, required: true, unique: true },
-  token: { type: String, required: true },
-  userId: { type: String, default: null, index: true },
-  email: { type: String, required: true, index: true },
-  name: String,
-  address: { type: Schema.Types.Mixed },
-  items: [{ _id: false, productId: String, name: String, slug: String, image: String, sizeKey: String, sizeLabel: String, qty: Number, unitPrice: Number }],
-  subtotal: Number, discount: Number, shipping: Number, tax: Number, total: Number,
-  currency: String,
-  discountCode: { type: String, default: null },
-  status: { type: String, default: "pending", index: true },
-  needsAttention: { type: String, default: "" },
-  paidAt: { type: Date, default: null },
-  provider: String,
-  providerRef: { type: String, index: true },
-  paymentId: String,
-  testMode: Boolean,
-  tracking: { type: String, default: "" },
+export interface OrderItem { productId: string; name: string; slug: string; image: string; sizeKey: string; sizeLabel: string; qty: number; unitPrice: number }
+export interface OrderDoc extends Base {
+  number: string; token: string; userId: string | null; email: string; name: string; address: Address; items: OrderItem[];
+  subtotal: number; discount: number; shipping: number; tax: number; total: number; currency: string; discountCode: string | null;
+  status: string; needsAttention: string; paidAt: Date | null; provider: string; providerRef: string | null; paymentId: string | null;
+  testMode: boolean; tracking: string;
   /** "productId:sizeKey" for items that had already sold out, so a refund does not put them back into stock. */
-  unfilled: [String],
-  refundStartedAt: { type: Date, default: null },
-  notes: { type: String, default: "" },
-}, opts);
+  unfilled: string[];
+  refundStartedAt: Date | null; notes: string;
+}
+export const Order = new Table<OrderDoc, "number" | "token" | "userId" | "email" | "name" | "total" | "status" | "needsAttention" | "paidAt" | "provider" | "providerRef" | "refundStartedAt">(
+  "store_orders",
+  { number: "id", token: "id", userId: "id", email: "text", name: "text", total: "int", status: "id", needsAttention: "text", paidAt: "date", provider: "id", providerRef: "id", refundStartedAt: "date" },
+  () => ({ userId: null, discountCode: null, status: "pending", needsAttention: "", paidAt: null, providerRef: null, paymentId: null, tracking: "", unfilled: [], refundStartedAt: null, notes: "" }),
+  { unique: ["number"], index: ["userId", "status", "paidAt", "providerRef"] },
+);
 
-const cartSchema = new Schema({
-  userId: { type: String, required: true, unique: true },
-  items: [{ _id: false, productId: String, sizeKey: String, qty: Number }],
-}, opts);
+export interface CartDoc extends Base { userId: string; items: CartItem[] }
+export const Cart = new Table<CartDoc, "userId">("store_carts", { userId: "id" }, () => ({ items: [] }), { unique: ["userId"] });
 
-const discountSchema = new Schema({
-  code: { type: String, required: true, unique: true },
-  type: { type: String, required: true },
-  value: { type: Number, required: true },
-  minSubtotal: { type: Number, default: 0 },
-  usageLimit: { type: Number, default: null },
-  used: { type: Number, default: 0 },
-  expiresAt: { type: Date, default: null },
-  active: { type: Boolean, default: true },
-}, opts);
+export interface DiscountDoc extends Base { code: string; type: string; value: number; minSubtotal: number; usageLimit: number | null; used: number; expiresAt: Date | null; active: boolean }
+export const Discount = new Table<DiscountDoc, "code" | "active" | "expiresAt">(
+  "store_discounts", { code: "id", active: "bool", expiresAt: "date" },
+  () => ({ minSubtotal: 0, usageLimit: null, used: 0, expiresAt: null, active: true }), { unique: ["code"] },
+);
 
-const storeSettingsSchema = new Schema({
-  key: { type: String, required: true, unique: true },
-  shippingRates: [{ _id: false, name: String, countries: [String], amount: Number, freeOver: { type: Number, default: null } }],
-  taxPercent: { type: Number, default: 0 },
-  lowStock: { type: Number, default: 3 },
-  contactEmail: { type: String, default: "" },
-  businessCountry: { type: String, default: "" },
-  social: { type: Schema.Types.Mixed, default: {} },
-}, opts);
+export interface ShippingRate { name: string; countries: string[]; amount: number; freeOver: number | null }
+export interface StoreSettingsDoc extends Base { key: string; shippingRates: ShippingRate[]; taxPercent: number; lowStock: number; contactEmail: string; businessCountry: string; social: Record<string, string> }
+export const StoreSettings = new Table<StoreSettingsDoc, "key">(
+  "store_settings", { key: "id" },
+  () => ({ shippingRates: [], taxPercent: 0, lowStock: 3, contactEmail: "", businessCountry: "", social: {} }), { unique: ["key"] },
+);
 
-const subscriberSchema = new Schema({ email: { type: String, required: true, unique: true }, source: String }, opts);
-const emailSchema = new Schema({ to: String, subject: String, text: String, sent: Boolean }, opts);
-const mediaSchema = new Schema({ url: { type: String, required: true }, name: String }, opts);
-const webhookSchema = new Schema({ eventId: { type: String, required: true, unique: true } }, opts);
+/** Email addresses may be longer than a unique key allows, so the key is a fingerprint of the address. */
+export interface SubscriberDoc extends Base { hash: string; email: string; source: string }
+export const Subscriber = new Table<SubscriberDoc, "hash" | "email">("store_subscribers", { hash: "id", email: "text" }, () => ({ source: "" }), { unique: ["hash"] });
 
-export const Product = model("Product", productSchema);
-export const Site = model("Site", siteSchema);
-export const Version = model("Version", versionSchema);
-export const Order = model("Order", orderSchema);
-export const Cart = model("Cart", cartSchema);
-export const Discount = model("Discount", discountSchema);
-export const StoreSettings = model("StoreSettings", storeSettingsSchema);
-export const Subscriber = model("Subscriber", subscriberSchema);
-export const Email = model("Email", emailSchema);
-export const Media = model("Media", mediaSchema);
-export const WebhookEvent = model("WebhookEvent", webhookSchema);
+export interface EmailDoc extends Base { to: string; subject: string; text: string; sent: boolean }
+export const Email = new Table<EmailDoc, "to" | "subject" | "sent">("store_emails", { to: "text", subject: "text", sent: "bool" }, () => ({ sent: false }));
+
+export interface MediaDoc extends Base { url: string; name: string }
+export const Media = new Table<MediaDoc, "url" | "name">("store_media", { url: "text", name: "text" }, () => ({ name: "" }));
+
+export interface WebhookDoc extends Base { eventId: string }
+export const WebhookEvent = new Table<WebhookDoc, "eventId">("store_webhooks", { eventId: "id" }, () => ({}), { unique: ["eventId"] });
+
+export const tables = [Product, Site, Version, Order, Cart, Discount, StoreSettings, Subscriber, Email, Media, WebhookEvent];

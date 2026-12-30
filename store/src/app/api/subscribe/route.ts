@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { api, body, rateLimit } from "@/server/http";
 import { db } from "@/server/db";
@@ -8,5 +9,5 @@ export const POST = api(async (request) => {
   rateLimit(request, "subscribe", 8);
   const b = await body(request, schema);
   await db();
-  await Subscriber.updateOne({ email: b.email }, { $setOnInsert: b }, { upsert: true });
+  await Subscriber.createIfNew({ ...b, hash: createHash("sha256").update(b.email).digest("hex") });
 });

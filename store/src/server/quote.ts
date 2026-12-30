@@ -5,9 +5,10 @@ import type { CartItem, CartLine, Quote } from "@/lib/types";
 import { liveFilter, storeSettings, toPublic } from "./catalog";
 import { db } from "./db";
 import { Discount, Product } from "./models";
+import { isId } from "./table";
 
 async function findDiscount(code: string, subtotal: number) {
-  const d = await Discount.findOne({ code, active: true }).lean();
+  const d = await Discount.findOne({ code, active: true });
   if (!d) return { rule: null, error: "That code is not valid." };
   if (d.expiresAt && d.expiresAt < new Date()) return { rule: null, error: "That code has expired." };
   if (d.usageLimit != null && d.used >= d.usageLimit) return { rule: null, error: "That code has been used up." };
@@ -19,9 +20,9 @@ async function findDiscount(code: string, subtotal: number) {
 export async function quote(items: CartItem[], code = "", country = ""): Promise<Quote> {
   await db();
   const settings = await storeSettings();
-  const valid = items.filter((i) => /^[a-f0-9]{24}$/.test(i.productId));
-  const docs = await Product.find({ _id: { $in: valid.map((i) => i.productId) }, ...liveFilter() });
-  const byId = new Map(docs.map((d) => [String(d._id), { pub: toPublic(d), demo: d.demoPrice }]));
+  const valid = items.filter((i) => isId(i.productId));
+  const docs = await Product.find(liveFilter({ id: { in: valid.map((i) => i.productId) } }));
+  const byId = new Map(docs.map((d) => [d.id, { pub: toPublic(d), demo: d.demoPrice }]));
   const lines: CartLine[] = [];
   const problems: string[] = [];
   let demo = false;
@@ -42,7 +43,7 @@ export async function quote(items: CartItem[], code = "", country = ""): Promise
   const subtotal = lines.reduce((n, l) => n + l.lineTotal, 0);
   const discount = code ? await findDiscount(code.toUpperCase(), subtotal) : { rule: null, error: null };
   const rate = pickShipping(
-    settings.shippingRates.map((r) => ({ name: r.name!, countries: r.countries, amount: r.amount!, freeOver: r.freeOver ?? null })),
+    settings.shippingRates,
     country,
   );
   if (country && !rate && lines.length) problems.push("We do not ship to that country yet.");

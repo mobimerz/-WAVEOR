@@ -6,8 +6,8 @@ import { cleanSite } from "@/server/site-save";
 
 export const GET = adminApi(async () => {
   await db();
-  const list = await Version.find({}, { data: 0 }).sort({ createdAt: -1 }).limit(60).lean();
-  return list.map((v) => ({ id: String(v._id), label: v.label, by: v.by, at: v.createdAt }));
+  const list = await Version.findLight({}, { sort: [["createdAt", "DESC"]], limit: 60 });
+  return list.map((v) => ({ id: v.id, label: v.label, by: v.by, at: v.createdAt }));
 });
 
 export const POST = adminApi(async (request, user) => {

@@ -19,7 +19,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   return (
     <>
       <PageHead icon="orders" title={<>Order {o.number} <span className="a-tag" data-state={o.status}>{STATUS_LABEL[o.status]}</span></>} sub={<>{o.paidAt ? <>Paid on <Day iso={o.paidAt.toISOString()} /></> : "Not paid"}{o.testMode ? " · test order, no real money" : ""}</>}>
-        <Link className="a-btn" href={`/admin/orders/${String(o._id)}/slip`}>Packing slip</Link>
+        <Link className="a-btn" href={`/admin/orders/${o.id}/slip`}>Packing slip</Link>
       </PageHead>
       <div className="a-two">
         <div>
@@ -39,7 +39,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
             <p>{o.email}<br />{a.phone}</p>
           </section>
         </div>
-        <OrderActions key={o.status} id={String(o._id)} status={o.status} paid={!!o.paidAt} tracking={o.tracking ?? ""} notes={o.notes ?? ""} attention={o.needsAttention ?? ""} total={money(o.total!)} owner={user.role === "owner"} />
+        <OrderActions key={o.status} id={o.id} status={o.status} paid={!!o.paidAt} tracking={o.tracking ?? ""} notes={o.notes ?? ""} attention={o.needsAttention ?? ""} total={money(o.total!)} owner={user.role === "owner"} />
       </div>
     </>
   );

@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 
 export const env = {
-  mongoUri: process.env.MONGODB_URI || "mongodb://127.0.0.1:27027/owaveor",
+  databaseUrl: process.env.DATABASE_URL || "",
   siteUrl: (process.env.SITE_URL || "http://localhost:3000").replace(/\/$/, ""),
   authSecret: process.env.BETTER_AUTH_SECRET || "",
   currency: process.env.CURRENCY || "USD",

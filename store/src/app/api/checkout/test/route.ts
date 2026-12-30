@@ -12,7 +12,7 @@ export const POST = api(async (request) => {
   await db();
   const order = await Order.findOne({ number: b.number, token: b.token, provider: "test" });
   if (!order) throw new HttpError(404, "We could not find that order.");
-  if (b.action === "cancel") await Order.updateOne({ _id: order._id, status: "pending" }, { $set: { status: "cancelled" } });
+  if (b.action === "cancel") await Order.update({ id: order.id, status: "pending" }, { status: "cancelled" });
   else await applyPaymentEvent({ eventId: `test:${order.number}:${b.action}`, ref: order.providerRef!, paymentId: `testpay_${order.number}`, outcome: b.action === "succeed" ? "paid" : "failed" });
   return { ok: true };
 });

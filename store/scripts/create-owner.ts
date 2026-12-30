@@ -1,8 +1,7 @@
 /** Creates (or promotes) the owner account. There is no default password. */
 import { createInterface } from "node:readline/promises";
-import mongoose from "mongoose";
 import { auth } from "@/server/auth";
-import { db } from "@/server/db";
+import { accounts } from "@/server/db";
 import { ensureSeed } from "@/server/seed";
 
 async function main() {
@@ -12,13 +11,11 @@ async function main() {
   rl.close();
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("That is not an email address.");
   await ensureSeed();
-  await db();
-  const users = mongoose.connection.db!.collection("user");
-  if (!(await users.findOne({ email }))) {
+  if (!(await accounts.byEmail(email))) {
     if (password.length < 10) throw new Error("Use at least 10 characters.");
     await auth().api.signUpEmail({ body: { email, password, name: "Owner" } });
   } else console.log("This account exists already. Its password stays as it was.");
-  await users.updateOne({ email }, { $set: { role: "owner" } });
+  await accounts.setRole(email, "owner");
   console.log(`Done. ${email} can sign in at /admin.`);
   process.exit(0);
 }

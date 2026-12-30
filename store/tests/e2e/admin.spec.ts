@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { MongoClient } from "mongodb";
+import { createPool, type RowDataPacket } from "mysql2/promise";
 import { OWNER } from "./owner";
 
 test.describe.configure({ mode: "serial" });
@@ -10,30 +10,25 @@ const NAME = "Admin Trial Shirt";
 const CODE = "TRIAL10";
 
 let admin: Page;
-let settingsBefore: Record<string, unknown>;
+let settingsBefore: string;
 const errors: string[] = [];
-const db = new MongoClient(process.env.MONGODB_URI || "mongodb://127.0.0.1:27027/owaveor");
+const db = createPool(process.env.DATABASE_URL || "mysql://root@127.0.0.1:33077/owaveor");
 
 const send = (page: Page, url: string, method: string, body?: unknown) =>
   page.evaluate(async ([url, method, body]) => (await fetch(url as string, { method: method as string, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined })).status, [url, method, body] as const);
 
+async function rows(sql: string, args: unknown[] = []) { return (await db.query<RowDataPacket[]>(sql, args))[0]; }
+
 async function clean() {
-  const d = db.db();
-  await Promise.all([
-    d.collection("products").deleteMany({ name: { $regex: `^${NAME}` } }),
-    d.collection("orders").deleteMany({ email: BUYER }),
-    d.collection("discounts").deleteMany({ code: CODE }),
-  ]);
-  const user = await d.collection("user").findOne({ email: HELPER.email });
-  if (user) {
-    await Promise.all([d.collection("account").deleteMany({ userId: user._id }), d.collection("session").deleteMany({ userId: user._id }), d.collection("user").deleteOne({ _id: user._id })]);
-  }
+  await db.query("DELETE FROM store_products WHERE name LIKE ?", [`${NAME}%`]);
+  await db.query("DELETE FROM store_orders WHERE email = ?", [BUYER]);
+  await db.query("DELETE FROM store_discounts WHERE code = ?", [CODE]);
+  await db.query("DELETE FROM `user` WHERE email = ?", [HELPER.email]);
 }
 
 test.beforeAll(async ({ browser }) => {
-  await db.connect();
   await clean();
-  settingsBefore = (await db.db().collection("storesettings").findOne({ key: "store" }))!;
+  settingsBefore = (await rows("SELECT data FROM store_settings WHERE `key` = 'store'"))[0].data;
   admin = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   admin.on("pageerror", (e) => errors.push(e.message));
   admin.on("dialog", (d) => void d.accept());
@@ -46,9 +41,8 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(async () => {
   await clean();
-  const { _id, ...rest } = settingsBefore as { _id: never };
-  await db.db().collection("storesettings").replaceOne({ _id }, rest);
-  await db.close();
+  await db.query("UPDATE store_settings SET data = ? WHERE `key` = 'store'", [settingsBefore]);
+  await db.end();
   await admin.close();
 });
 
@@ -98,12 +92,12 @@ test("a guest buys it with the code", async ({ page }) => {
   await page.goto(order.start.url);
   await page.getByRole("button", { name: "Pay successfully" }).click();
   await expect(page.getByTestId("status")).toHaveText("paid");
-  const saved = await db.db().collection("orders").findOne({ email: BUYER });
-  expect(saved!.total).toBe(3600);
+  const saved = (await rows("SELECT total FROM store_orders WHERE email = ?", [BUYER]))[0];
+  expect(saved.total).toBe(3600);
 });
 
 test("the owner ships the order, then refunds it and stock returns", async () => {
-  const stock = async () => (await db.db().collection("products").findOne({ name: NAME }))!.sizes[0].stock;
+  const stock = async () => JSON.parse((await rows("SELECT data FROM store_products WHERE name = ?", [NAME]))[0].data).sizes[0].stock;
   expect(await stock()).toBe(3);
   await admin.goto(`/admin/orders?q=${encodeURIComponent(BUYER)}`);
   await admin.locator(".a-table tbody a").first().click();

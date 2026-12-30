@@ -6,11 +6,9 @@ import type { Address, CartItem } from "@/lib/types";
 import { db } from "./db";
 import { sendEmail } from "./email";
 import { HttpError } from "./http";
-import { Cart, Discount, Order, Product, WebhookEvent } from "./models";
+import { Cart, Discount, Order, Product, WebhookEvent, type OrderDoc } from "./models";
 import { activeProvider, type PaymentEvent } from "./payments";
 import { quote } from "./quote";
-
-export type OrderDoc = InstanceType<typeof Order>;
 
 export async function placeOrder(input: { items: CartItem[]; code: string; email: string; name: string; address: Address; userId: string | null }) {
   const provider = activeProvider();
@@ -30,43 +28,41 @@ export async function placeOrder(input: { items: CartItem[]; code: string; email
     discountCode: q.discountCode, provider: provider.id, testMode: !provider.live,
   });
   const start = await provider.start(asPayment(order));
-  order.providerRef = start.ref;
-  await order.save();
+  await Order.update({ id: order.id }, { providerRef: start.ref });
   return { order, start };
 }
 
 export const asPayment = (o: OrderDoc) => ({
-  id: String(o._id), number: o.number, token: o.token, total: o.total!, currency: o.currency!, email: o.email, providerRef: o.providerRef, paymentId: o.paymentId,
+  id: o.id, number: o.number, token: o.token, total: o.total!, currency: o.currency!, email: o.email, providerRef: o.providerRef, paymentId: o.paymentId,
 });
+
+/** Adds or takes stock for one size. Refuses, and returns false, when there is not enough left to take. */
+export async function changeStock(productId: string, sizeKey: string, by: number) {
+  return !!(await Product.update({ id: productId }, (p) => {
+    const size = p.sizes.find((s) => s.key === sizeKey);
+    if (!size || size.stock + by < 0) return null;
+    return { sizes: p.sizes.map((s) => (s === size ? { ...s, stock: s.stock + by } : s)) };
+  }));
+}
 
 /** Safe to call any number of times: only the first call changes anything. */
 export async function markPaid(orderId: string, paymentId: string) {
   await db();
-  const order = await Order.findOneAndUpdate(
-    { _id: orderId, paidAt: null },
-    { $set: { paidAt: new Date(), status: "paid", paymentId } },
-    { returnDocument: "after" },
-  );
+  let order = await Order.update({ id: orderId, paidAt: null }, { paidAt: new Date(), status: "paid", paymentId });
   if (!order) return false;
 
   const short: string[] = [];
+  const unfilled: string[] = [];
   for (const item of order.items) {
-    const qty = item.qty!;
-    const res = await Product.updateOne(
-      { _id: item.productId, sizes: { $elemMatch: { key: item.sizeKey, stock: { $gte: qty } } } },
-      { $inc: { "sizes.$.stock": -qty } },
-    );
-    if (!res.modifiedCount) {
-      short.push(`${item.name} (${item.sizeLabel})`);
-      order.unfilled = [...(order.unfilled ?? []), `${item.productId}:${item.sizeKey}`] as typeof order.unfilled;
-    }
+    if (await changeStock(item.productId, item.sizeKey, -item.qty)) continue;
+    short.push(`${item.name} (${item.sizeLabel})`);
+    unfilled.push(`${item.productId}:${item.sizeKey}`);
   }
   if (short.length) {
-    order.needsAttention = `Paid, but stock ran out for ${short.join(", ")}.`;
-    await order.save();
+    order = (await Order.update({ id: order.id }, { unfilled, needsAttention: `Paid, but stock ran out for ${short.join(", ")}.` })) ?? order;
   }
-  if (order.discountCode) await Discount.updateOne({ code: order.discountCode }, { $inc: { used: 1 } });
-  if (order.userId) await Cart.updateOne({ userId: order.userId }, { $set: { items: [] } });
+  if (order.discountCode) await Discount.update({ code: order.discountCode }, (d) => ({ used: d.used + 1 }));
+  if (order.userId) await Cart.update({ userId: order.userId }, { items: [] });
 
   const lines = order.items.map((i) => `${i.qty} × ${i.name}, ${i.sizeLabel}`).join("\n");
   await sendEmail(order.email, `Order ${order.number} confirmed`,
@@ -85,13 +81,13 @@ export async function applyPaymentEvent(event: PaymentEvent) {
   const order = await Order.findOne({ providerRef: event.ref });
   if (!order) return { changed: false };
   if (event.outcome === "paid" && event.amount !== undefined && event.amount !== order.total) {
-    await Order.updateOne({ _id: order._id }, { $set: { needsAttention: "The amount paid does not match the order total." } });
+    await Order.update({ id: order.id }, { needsAttention: "The amount paid does not match the order total." });
     return { changed: false };
   }
   let changed = false;
-  if (event.outcome === "paid") changed = await markPaid(String(order._id), event.paymentId);
-  else changed = !!(await Order.updateOne({ _id: order._id, status: "pending" }, { $set: { status: "failed" } })).modifiedCount;
+  if (event.outcome === "paid") changed = await markPaid(order.id, event.paymentId);
+  else changed = !!(await Order.update({ id: order.id, status: "pending" }, { status: "failed" }));
   // Recorded after the work, so a retry after a crash still completes the order.
-  await WebhookEvent.updateOne({ eventId: event.eventId }, { $setOnInsert: { eventId: event.eventId } }, { upsert: true });
+  await WebhookEvent.createIfNew({ eventId: event.eventId });
   return { changed };
 }
