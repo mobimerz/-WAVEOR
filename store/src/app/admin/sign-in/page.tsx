@@ -4,6 +4,7 @@ import { ensureSeed } from "@/server/seed";
 import { AuthForms, SignOut } from "@/components/shop/Pieces";
 
 export const metadata = { title: "Sign in" };
+export const dynamic = "force-dynamic";
 export default async function AdminSignIn() {
   await ensureSeed();
   const user = await currentUser();

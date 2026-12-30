@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["mongodb-memory-server"],
   images: { remotePatterns: [{ protocol: "https", hostname: "**.public.blob.vercel-storage.com" }] },
+  // Hostinger blocks the loopback connections that Turbopack child processes need.
+  experimental: { turbopackPluginRuntimeStrategy: "workerThreads" },
   turbopack: {
     root: __dirname,
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
