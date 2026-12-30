@@ -8,6 +8,12 @@ import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 27027;
 
+// Read the settings files too, so "setup" and "start" use the same database as the site.
+// A value already set on the server wins, then .env.local, then .env.
+for (const file of [".env.local", ".env"]) {
+  if (existsSync(path.join(root, file))) process.loadEnvFile(path.join(root, file));
+}
+
 const listening = () => new Promise((resolve) => {
   const socket = net.connect(PORT, "127.0.0.1");
   socket.on("connect", () => { socket.destroy(); resolve(true); });

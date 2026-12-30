@@ -42,3 +42,4 @@ next-env.d.ts
 
 # Notes written by the framework CLI
 AGENTS.md
+!.env.example
