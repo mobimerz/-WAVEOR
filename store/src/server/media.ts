@@ -1,13 +1,14 @@
 import "server-only";
-import { mkdir, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { uid } from "@/lib/id";
-import { db } from "./db";
+import { db, files } from "./db";
 import { HttpError } from "./http";
 import { Media, Product } from "./models";
 
-export const UPLOAD_DIR = path.join(process.cwd(), ".data", "uploads");
+/** Where pictures were kept before they moved into the database. */
+const OLD_UPLOADS = path.join(process.cwd(), ".data", "uploads");
 export const usesBlob = () => !!process.env.BLOB_READ_WRITE_TOKEN;
 
 const BUILT_IN = ["logo-hero", "emblem", "cloud-violet", "cloud-blue", "banner", "sky", "craft-front", "craft-back", "run-front", "run-back", "owaveor-front", "modern-back", "xmas-back", "gym-front", "gym-back", "cat-shirts", "cat-shorts", "cat-hoodies", "cat-pants"];
@@ -30,14 +31,24 @@ export async function saveUpload(file: File) {
     const image = sharp(Buffer.from(await file.arrayBuffer()), { animated: false, limitInputPixels: 50_000_000 });
     const meta = await image.metadata();
     if (!["jpeg", "png", "webp", "gif", "avif"].includes(meta.format ?? "")) throw new Error("type");
-    output = await image.rotate().resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true }).webp({ quality: 86 }).toBuffer();
+    const sized = image.rotate().resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true });
+    output = await sized.clone().webp({ quality: 86 }).toBuffer();
+    // Keeps very detailed pictures small enough for the database to accept.
+    if (output.length > 3_000_000) output = await sized.clone().resize({ width: 1800, height: 1800, fit: "inside" }).webp({ quality: 74 }).toBuffer();
   } catch {
     throw new HttpError(415, "Use a JPG, PNG or WebP picture.");
   }
-  await mkdir(UPLOAD_DIR, { recursive: true });
   const name = `${uid()}${uid()}.webp`;
-  await writeFile(path.join(UPLOAD_DIR, name), output);
-  await db();
+  await files.save(name, output);
   await Media.create({ url: `/media/${name}`, name: file.name.slice(0, 120) });
   return `/media/${name}`;
+}
+
+/** A stored picture. One still in the old folder is moved into the database the first time it is asked for. */
+export async function readUpload(name: string) {
+  const saved = await files.read(name);
+  if (saved) return saved;
+  const old = await readFile(path.join(/*turbopackIgnore: true*/ OLD_UPLOADS, name)).catch(() => null);
+  if (old) await files.save(name, old);
+  return old;
 }

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { formatMoney } from "@/lib/money";
+import { sizeName } from "@/lib/types";
 import { useCart } from "../cart";
 import { Star } from "../Star";
 
@@ -36,9 +37,9 @@ export function CartLines() {
                   <span>{formatMoney(line.lineTotal, quote.currency)}</span>
                 </div>
                 <label className="row" style={{ justifyContent: "flex-start" }}>
-                  <span className="note">Size</span>
+                  <span className="note">{line.sizes.some((s) => s.color) ? "Option" : "Size"}</span>
                   <select className="input" style={{ width: "auto", minHeight: 40, padding: "4px 8px" }} value={line.sizeKey} onChange={(e) => update(i, { sizeKey: e.target.value })}>
-                    {line.sizes.map((s) => <option key={s.key} value={s.key} disabled={s.stock <= 0 && s.key !== line.sizeKey}>{s.group} {s.label}{s.stock <= 0 ? " (sold out)" : ""}</option>)}
+                    {line.sizes.map((s) => <option key={s.key} value={s.key} disabled={s.stock <= 0 && s.key !== line.sizeKey}>{sizeName(s)}{s.stock <= 0 ? " (sold out)" : ""}</option>)}
                   </select>
                 </label>
                 <div className="row">

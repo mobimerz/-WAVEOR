@@ -13,7 +13,9 @@ export const liveFilter = (extra: Where<ProductDoc> = {}): Where<ProductDoc>[] =
 export function toPublic(o: ProductDoc): PublicProduct {
   return {
     id: o.id, name: o.name, slug: o.slug, category: o.category as PublicProduct["category"], description: o.description ?? "",
-    price: o.price, compareAt: o.compareAt ?? null, images: o.images, sizes: o.sizes, collections: o.collections ?? [],
+    price: o.price, compareAt: o.compareAt ?? null, images: o.images, collections: o.collections, seoTitle: o.seoTitle, seoDescription: o.seoDescription,
+    // Stock codes are for staff only.
+    sizes: o.sizes.map(({ key, group, label, stock, color }) => ({ key, group, label, stock, ...(color && { color }) })),
   };
 }
 

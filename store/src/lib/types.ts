@@ -1,8 +1,11 @@
-export type Category = "shorts" | "shirts" | "hoodies" | "pants";
+/** The owner can add more in Settings. These four are the starting set. */
+export type Category = string;
 export const CATEGORIES: Category[] = ["shorts", "shirts", "hoodies", "pants"];
 
-export interface ProductImage { url: string; alt: string; role: "front" | "back" | "detail" }
-export interface SizeStock { key: string; group: "Kids" | "Adults"; label: string; stock: number }
+export interface ProductImage { url: string; alt: string; role: "front" | "back" | "detail"; color?: string }
+/** One thing you can buy: a size, or a size in a colour. The key is "adults-M", or "adults-M~black" with a colour. */
+export interface SizeStock { key: string; group: "Kids" | "Adults"; label: string; stock: number; color?: string; sku?: string }
+export const sizeName = (s: Pick<SizeStock, "group" | "label" | "color">) => `${s.color ? `${s.color}, ` : ""}${s.group} ${s.label}`;
 
 export const ALL_SIZES: Omit<SizeStock, "stock">[] = [
   ...["S", "M", "L", "XL"].map((l) => ({ key: `kids-${l}`, group: "Kids" as const, label: l })),
@@ -21,6 +24,8 @@ export interface PublicProduct {
   images: ProductImage[];
   sizes: SizeStock[];
   collections: string[];
+  seoTitle: string;
+  seoDescription: string;
 }
 
 export type BlockType =

@@ -1,37 +1,21 @@
-import Link from "next/link";
 import { requireStaff } from "@/server/auth";
 import { listCustomers } from "@/server/admin";
+import { CustomerTable } from "@/components/admin/panel/Customers";
 import { Day } from "@/components/admin/panel/common";
-import { CardHead, Empty, PageHead } from "@/components/admin/panel/icons";
+import { CardHead, Empty, Ico, PageHead } from "@/components/admin/panel/icons";
 
 export const metadata = { title: "Customers" };
 export default async function Customers() {
-  await requireStaff();
+  const user = await requireStaff();
   const { customers, subscribers } = await listCustomers();
+  const owner = user.role === "owner";
   return (
     <>
-      <PageHead icon="customers" title="Customers" sub={`${customers.length} people, ${subscribers.length} on your email list`} />
-      <div className="a-card a-scroll">
-        {customers.length ? (
-          <table className="a-table">
-            <thead><tr><th>Customer</th><th>Account</th><th>Paid orders</th><th>Spent</th><th>Last order</th></tr></thead>
-            <tbody>
-              {customers.map((c) => (
-                <tr key={c.email}>
-                  <td><span className="a-person"><i aria-hidden="true">{(c.name || c.email)[0]?.toUpperCase()}</i><span><Link href={`/admin/orders?q=${encodeURIComponent(c.email)}`}>{c.name || c.email}</Link><small>{c.email}</small></span></span></td>
-                  <td>{c.account ? "Yes" : "Guest"}</td>
-                  <td>{c.orders}</td>
-                  <td>{c.spent}</td>
-                  <td><Day iso={c.last} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : <Empty icon="customers">No customers yet.</Empty>}
-      </div>
+      <PageHead icon="customers" title="Customers" sub={`${customers.length} people, ${subscribers.length} on your email list`}>{owner && <a className="a-btn" href="/api/admin/export/customers" download><Ico name="download" size={16} />Download customers (CSV)</a>}</PageHead>
+      <CustomerTable rows={customers} />
       <section className="a-card">
-        <CardHead icon="mail" title={`Email sign-ups (${subscribers.length})`} tone="blue" />
-        {subscribers.length ? <ul className="a-list">{subscribers.map((s) => <li key={s}>{s}</li>)}</ul> : <Empty icon="mail">Nobody has signed up yet.</Empty>}
+        <CardHead icon="mail" title={`Email sign-ups (${subscribers.length})`} tone="blue">{owner && subscribers.length > 0 && <a className="a-btn a-end" href="/api/admin/export/subscribers" download><Ico name="download" size={16} />Download</a>}</CardHead>
+        {subscribers.length ? <ul className="a-list">{subscribers.slice(0, 100).map((s) => <li key={s.email}><span>{s.email}</span><Day iso={s.at} /></li>)}</ul> : <Empty icon="mail">Nobody has signed up yet.</Empty>}
       </section>
     </>
   );

@@ -6,13 +6,15 @@ import { CardHead } from "./icons";
 
 export interface SettingsDraft {
   shippingRates: { name: string; countries: string[]; amount: string; freeOver: string }[];
-  taxPercent: number; lowStock: number; contactEmail: string; businessCountry: string;
+  taxPercent: number; lowStock: number; contactEmail: string; businessCountry: string; categories: string[];
   social: Record<"instagram" | "youtube" | "tiktok" | "facebook" | "x", string>;
 }
 const NAMES = { instagram: "Instagram", youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook", x: "X" };
 
 export function SettingsForm({ start, currency }: { start: SettingsDraft; currency: string }) {
   const [s, setS] = useState(start);
+  const [category, setCategory] = useState("");
+  const addCategory = () => { const name = category.trim().toLowerCase(); if (name && !s.categories.includes(name)) setS({ ...s, categories: [...s.categories, name] }); setCategory(""); };
   const { run, busy, note } = useAction();
   const rate = (i: number, patch: Partial<SettingsDraft["shippingRates"][number]>) => setS({ ...s, shippingRates: s.shippingRates.map((r, n) => (n === i ? { ...r, ...patch } : r)) });
   return (
@@ -51,6 +53,17 @@ export function SettingsForm({ start, currency }: { start: SettingsDraft; curren
             <select value={s.businessCountry} onChange={(e) => setS({ ...s, businessCountry: e.target.value })}><option value="">Choose…</option>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
           </label>
         </div>
+      </div>
+      <div className="a-card">
+        <CardHead icon="products" title="Product categories" tone="green" />
+        <div className="a-row">
+          {s.categories.map((c) => <button key={c} type="button" className="a-btn" aria-label={`Remove category ${c}`} disabled={s.categories.length === 1} onClick={() => setS({ ...s, categories: s.categories.filter((x) => x !== c) })}>{c} ×</button>)}
+        </div>
+        <div className="a-row">
+          <input className="a-input" aria-label="New category" placeholder="New category, such as caps" maxLength={40} value={category} onChange={(e) => setCategory(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCategory(); } }} />
+          <button type="button" className="a-btn" onClick={addCategory}>Add category</button>
+        </div>
+        <p className="a-hint">Save settings when you are done. To show a new category in your store, open Edit Site, add a page and place a product grid on it.</p>
       </div>
       <div className="a-card">
         <CardHead icon="link" title="Social links" tone="rose" />

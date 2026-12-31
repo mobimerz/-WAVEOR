@@ -27,7 +27,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <div className="a-card a-stat lead"><Tile name="money" /><span>Sales today</span><strong>{d.salesToday}</strong><small>{d.ordersToday} paid {d.ordersToday === 1 ? "order" : "orders"}</small></div>
         <Link className="a-card a-stat" href="/admin/orders"><Tile name="orders" tone="blue" /><span>Orders to handle</span><strong>{d.toHandle.length}</strong><small>Waiting to be packed or sent</small></Link>
         <Link className="a-card a-stat" href="/admin/products"><Tile name="products" tone="green" /><span>Products on sale</span><strong>{d.productCount}</strong><small>Visible in your store</small></Link>
-        <Link className="a-card a-stat" href="/admin/products"><Tile name="alert" tone="amber" /><span>Sizes low on stock</span><strong>{d.lowCount}</strong><small>Time to restock</small></Link>
+        <Link className="a-card a-stat" href="/admin/products?show=low"><Tile name="alert" tone="amber" /><span>Sizes low on stock</span><strong>{d.lowCount}</strong><small>Time to restock</small></Link>
       </div>
       <div className="a-split">
         <section className="a-card">

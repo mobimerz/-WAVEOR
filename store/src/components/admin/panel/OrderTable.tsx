@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Day } from "./common";
 import { Empty } from "./icons";
 
-export interface OrderRow { id: string; number: string; name: string; email: string; status: string; label: string; total: string; date: string; items: number; attention: string; test: boolean }
+export interface OrderRow { id: string; number: string; name: string; email: string; status: string; label: string; total: string; date: string; items: number; attention: string; test: boolean; partly: boolean }
 
 export function OrderTable({ orders, empty }: { orders: OrderRow[]; empty: string }) {
   if (!orders.length) return <Empty icon="orders">{empty}</Empty>;
@@ -18,7 +18,7 @@ export function OrderTable({ orders, empty }: { orders: OrderRow[]; empty: strin
               <td><span className="a-person"><i aria-hidden="true">{(o.name || o.email)[0]?.toUpperCase()}</i><span>{o.name}<small>{o.email}</small></span></span></td>
               <td>{o.items}</td>
               <td>{o.total}</td>
-              <td><span className="a-tag" data-state={o.status}>{o.label}</span>{o.attention && <span className="a-tag" data-state="attention">Needs attention</span>}</td>
+              <td><span className="a-tag" data-state={o.status}>{o.label}</span>{o.partly && <span className="a-tag">Partly refunded</span>}{o.attention && <span className="a-tag" data-state="attention">Needs attention</span>}</td>
             </tr>
           ))}
         </tbody>

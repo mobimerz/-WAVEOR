@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { PublicProduct } from "@/lib/types";
+import { sizeName, type PublicProduct } from "@/lib/types";
 import { formatMoney } from "@/lib/money";
 import { flyToCart, useCart } from "./cart";
 
@@ -14,8 +14,10 @@ export function Price({ product, currency }: { product: PublicProduct; currency:
   );
 }
 
-export function BuyBox({ product, currency, imageId, inert = false, sticky = false }: { product: PublicProduct; currency: string; imageId?: string; inert?: boolean; sticky?: boolean }) {
+export function BuyBox({ product, currency, imageId, inert = false, sticky = false, onColor }: { product: PublicProduct; currency: string; imageId?: string; inert?: boolean; sticky?: boolean; onColor?: (color: string) => void }) {
   const [sizeKey, setSize] = useState("");
+  const colors = [...new Set(product.sizes.map((s) => s.color ?? ""))].filter(Boolean);
+  const [color, setColor] = useState(() => product.sizes.find((s) => s.stock > 0)?.color ?? colors[0] ?? "");
   const [qty, setQty] = useState(1);
   const [message, setMessage] = useState("");
   const [guide, setGuide] = useState(false);
@@ -44,8 +46,23 @@ export function BuyBox({ product, currency, imageId, inert = false, sticky = fal
   return (
     <div style={{ display: "grid", gap: 16 }}>
       <div id={`sizes-${product.id}`} role="group" aria-label="Choose your size" style={{ display: "grid", gap: 10 }}>
+        {colors.length > 0 && (
+          <div role="group" aria-label="Choose your colour">
+            <p className="note" style={{ marginBottom: 6 }}>Colour</p>
+            <div className="sizes">
+              {colors.map((c) => (
+                <button key={c} type="button" className="size" style={{ width: "auto", paddingInline: 16 }} aria-pressed={c === color}
+                  onClick={() => {
+                    // Keeps the chosen size when the new colour has it too.
+                    const same = product.sizes.find((s) => s.color === c && s.stock > 0 && s.group === size?.group && s.label === size?.label);
+                    setColor(c); setSize(same?.key ?? ""); setMessage(""); onColor?.(c);
+                  }}>{c}</button>
+              ))}
+            </div>
+          </div>
+        )}
         {(["Kids", "Adults"] as const).map((group) => {
-          const list = product.sizes.filter((s) => s.group === group);
+          const list = product.sizes.filter((s) => s.group === group && (s.color ?? "") === color);
           return list.length ? (
             <div key={group}>
               <p className="note" style={{ marginBottom: 6 }}>{group}</p>
@@ -61,7 +78,7 @@ export function BuyBox({ product, currency, imageId, inert = false, sticky = fal
         })}
       </div>
       <div className="row">
-        <span className="note">{size ? `${size.group} ${size.label} selected${size.stock <= 3 ? `, ${size.stock} left` : ""}` : "No size selected"}</span>
+        <span className="note">{size ? `${sizeName(size)} selected${size.stock <= 3 ? `, ${size.stock} left` : ""}` : "No size selected"}</span>
         <button type="button" className="link" aria-expanded={guide} onClick={() => setGuide(!guide)}>Size guide</button>
       </div>
       {guide && (

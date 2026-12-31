@@ -20,7 +20,8 @@ export interface PaymentProvider {
   webhook(rawBody: string, headers: Headers): PaymentEvent | null;
   /** Checks what the browser brought back from the payment window. */
   confirm(order: PaymentOrder, data: Record<string, string>): Promise<PaymentEvent | null>;
-  refund(order: PaymentOrder): Promise<void>;
+  /** Gives back part or all of the money. */
+  refund(order: PaymentOrder, amount: number): Promise<void>;
 }
 
 export const hmac = (secret: string, data: string) => createHmac("sha256", secret).update(data).digest("hex");
@@ -56,7 +57,7 @@ const razorpay: PaymentProvider = {
     if (d.razorpay_order_id !== order.providerRef || !razorpaySignatureOk(env.razorpay.keySecret, d.razorpay_order_id, d.razorpay_payment_id, d.razorpay_signature || "")) return null;
     return { eventId: `confirm:${d.razorpay_payment_id}`, ref: d.razorpay_order_id, paymentId: d.razorpay_payment_id, outcome: "paid", amount: order.total };
   },
-  async refund(order) { await razorpayClient().payments.refund(order.paymentId!, { amount: order.total }); },
+  async refund(order, amount) { await razorpayClient().payments.refund(order.paymentId!, { amount }); },
 };
 
 const stripeClient = () => new Stripe(env.stripe.secretKey);
@@ -92,7 +93,7 @@ const stripe: PaymentProvider = {
     if (s.payment_status !== "paid") return null;
     return { eventId: `confirm:${s.id}`, ref: s.id, paymentId: String(s.payment_intent ?? ""), outcome: "paid", amount: s.amount_total ?? undefined };
   },
-  async refund(order) { await stripeClient().refunds.create({ payment_intent: order.paymentId! }); },
+  async refund(order, amount) { await stripeClient().refunds.create({ payment_intent: order.paymentId!, amount }); },
 };
 
 export const testWebhookSecret = () => hmac(authSecret(), "test-webhook");

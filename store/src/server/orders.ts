@@ -19,11 +19,13 @@ export async function placeOrder(input: { items: CartItem[]; code: string; email
   if (provider.live && q.demo) throw new HttpError(409, "This shop is still showing demo prices, so live payment is switched off.");
   if (q.total <= 0) throw new HttpError(409, "There is nothing to pay on this order.");
 
+  const products = await Product.find({ id: { in: q.lines.map((l) => l.productId) } });
+  const sku = (productId: string, key: string) => products.find((p) => p.id === productId)?.sizes.find((s) => s.key === key)?.sku;
   const order = await Order.create({
     number: `OW${randomInt(100000, 999999)}${randomInt(10, 99)}`,
     token: randomBytes(18).toString("base64url"),
     userId: input.userId, email: input.email, name: input.name, address: input.address,
-    items: q.lines.map((l) => ({ productId: l.productId, name: l.name, slug: l.slug, image: l.image, sizeKey: l.sizeKey, sizeLabel: l.sizeLabel, qty: l.qty, unitPrice: l.unitPrice })),
+    items: q.lines.map((l) => ({ productId: l.productId, name: l.name, slug: l.slug, image: l.image, sizeKey: l.sizeKey, sizeLabel: l.sizeLabel, qty: l.qty, unitPrice: l.unitPrice, sku: sku(l.productId, l.sizeKey) })),
     subtotal: q.subtotal, discount: q.discount, shipping: q.shipping, tax: q.tax, total: q.total, currency: q.currency,
     discountCode: q.discountCode, provider: provider.id, testMode: !provider.live,
   });
@@ -35,6 +37,9 @@ export async function placeOrder(input: { items: CartItem[]; code: string; email
 export const asPayment = (o: OrderDoc) => ({
   id: o.id, number: o.number, token: o.token, total: o.total!, currency: o.currency!, email: o.email, providerRef: o.providerRef, paymentId: o.paymentId,
 });
+
+/** The order's history with one more line. */
+export const withEvent = (o: Pick<OrderDoc, "events">, by: string, text: string) => [...o.events, { at: new Date().toISOString(), by, text }];
 
 /** Adds or takes stock for one size. Refuses, and returns false, when there is not enough left to take. */
 export async function changeStock(productId: string, sizeKey: string, by: number) {
@@ -48,7 +53,7 @@ export async function changeStock(productId: string, sizeKey: string, by: number
 /** Safe to call any number of times: only the first call changes anything. */
 export async function markPaid(orderId: string, paymentId: string) {
   await db();
-  let order = await Order.update({ id: orderId, paidAt: null }, { paidAt: new Date(), status: "paid", paymentId });
+  let order = await Order.update({ id: orderId, paidAt: null }, (o) => ({ paidAt: new Date(), status: "paid", paymentId, events: withEvent(o, "Store", `Paid ${formatMoney(o.total, o.currency)}`) }));
   if (!order) return false;
 
   const short: string[] = [];

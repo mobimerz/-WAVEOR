@@ -13,11 +13,12 @@
 - Sharper shirt pictures on transparent backgrounds; shirt turn and shorts lettering fixed.
 - Scroll animations run on phones and tablets too.
 - 12 browser tests (buying and editing) pass on the development server.
+- Admin panel: product search and bulk changes, inventory with SKUs, colours, own categories, partial refunds,
+  order timeline, customer pages with notes, reports, downloads, password change. Runs on MySQL.
 
 ## Next
-1. Admin dashboard, products, orders, customers, discounts, settings.
-2. Animation polish.
-3. Full testing on a production build, README.md, OWNER-GUIDE.md, LAUNCH.md, .env.example.
+1. Animation polish.
+2. Full testing on a production build, README.md, OWNER-GUIDE.md, LAUNCH.md, .env.example.
 
 ## Known problems and gaps
 - Side navigation mode can be chosen in Settings but the store still shows top navigation.

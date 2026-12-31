@@ -16,7 +16,7 @@ const find = async (params: Props["params"]) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { product } = await find(params);
   if (!product) return { title: "Product not found" };
-  return { title: product.name, description: product.description, alternates: { canonical: `/product/${product.slug}` }, openGraph: { title: product.name, images: product.images[0] ? [product.images[0].url] : [] } };
+  return { title: product.seoTitle || product.name, description: product.seoDescription || product.description, alternates: { canonical: `/product/${product.slug}` }, openGraph: { title: product.name, images: product.images[0] ? [product.images[0].url] : [] } };
 }
 
 export default async function ProductPage({ params }: Props) {

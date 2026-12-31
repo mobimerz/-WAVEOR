@@ -65,7 +65,7 @@ export function ProductView({ product, related, currency }: { product: PublicPro
           <h1 style={{ fontSize: "clamp(1.8rem,4vw,3.2rem)", margin: 0 }}>{product.name}</h1>
           <p style={{ fontSize: "1.3rem", margin: 0 }}><Price product={product} currency={currency} /></p>
           <p style={{ margin: 0, maxWidth: "52ch" }}>{product.description}</p>
-          <BuyBox product={product} currency={currency} imageId="main-photo" sticky />
+          <BuyBox product={product} currency={currency} imageId="main-photo" sticky onColor={(c) => { const i = product.images.findIndex((im) => im.color === c); if (i >= 0) { setZoom(null); setAt(i); } }} />
         </div>
       </div>
       {related.length > 0 && (

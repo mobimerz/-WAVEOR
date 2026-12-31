@@ -1,7 +1,7 @@
 import "server-only";
 import { env } from "@/lib/env";
 import { computeTotals, pickShipping } from "@/lib/totals";
-import type { CartItem, CartLine, Quote } from "@/lib/types";
+import { sizeName, type CartItem, type CartLine, type Quote } from "@/lib/types";
 import { liveFilter, storeSettings, toPublic } from "./catalog";
 import { db } from "./db";
 import { Discount, Product } from "./models";
@@ -33,9 +33,9 @@ export async function quote(items: CartItem[], code = "", country = ""): Promise
     if (!found || !size) { problems.push("An item in your cart is no longer on sale and was removed."); continue; }
     const p = found.pub;
     demo ||= !!found.demo;
-    if (size.stock < item.qty) problems.push(size.stock <= 0 ? `${p.name} (${size.group} ${size.label}) has sold out.` : `Only ${size.stock} of ${p.name} (${size.group} ${size.label}) left.`);
+    if (size.stock < item.qty) problems.push(size.stock <= 0 ? `${p.name} (${sizeName(size)}) has sold out.` : `Only ${size.stock} of ${p.name} (${sizeName(size)}) left.`);
     lines.push({
-      ...item, name: p.name, slug: p.slug, image: p.images[0]?.url ?? "", sizeLabel: `${size.group} ${size.label}`,
+      ...item, name: p.name, slug: p.slug, image: p.images[0]?.url ?? "", sizeLabel: sizeName(size),
       unitPrice: p.price, lineTotal: p.price * item.qty, available: size.stock, sizes: p.sizes,
     });
   }

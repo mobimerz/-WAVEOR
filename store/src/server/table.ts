@@ -37,6 +37,13 @@ export class Table<T extends Base, C extends keyof T & string> {
     ].join(", ")}) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`;
   }
 
+  /** Adds columns that newer versions of the site need. Never removes or changes one. */
+  async addMissingColumns(c: PoolConnection) {
+    const [found] = await c.query<RowDataPacket[]>(`SHOW COLUMNS FROM ${q(this.name)}`);
+    const have = new Set(found.map((f) => f.Field));
+    for (const [name, kind] of Object.entries(this.cols)) if (!have.has(name)) await c.query(`ALTER TABLE ${q(this.name)} ADD COLUMN ${q(name)} ${SQL[kind]} NULL`);
+  }
+
   /** A list of conditions means "any of these". */
   private where(filter: Where<T> | Where<T>[]) {
     const args: Scalar[] = [];
@@ -64,7 +71,10 @@ export class Table<T extends Base, C extends keyof T & string> {
   private read(row: RowDataPacket): T {
     const { data, ...cols } = row;
     for (const [c, kind] of Object.entries(this.cols)) if (kind === "bool" && cols[c] != null) cols[c] = !!cols[c];
-    return { ...(data ? JSON.parse(data) : {}), ...cols } as T;
+    const doc = { ...(data ? JSON.parse(data) : {}), ...cols };
+    // Entries saved before a field existed get its starting value.
+    for (const [k, v] of Object.entries(this.defaults())) if (doc[k] == null && (data || k in this.cols)) doc[k] = v;
+    return doc as T;
   }
 
   private write(doc: T) {

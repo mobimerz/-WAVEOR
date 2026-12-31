@@ -38,7 +38,8 @@ async function setup() {
       const [found] = await c.query<RowDataPacket[]>("SHOW TABLES LIKE 'store\\_%'");
       // Names and addresses in any language need utf8mb4. Some hosts do not allow this change; most use it already.
       if (!found.length) await c.query("ALTER DATABASE CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci").catch(() => {});
-      for (const table of tables) await c.query(table.ddl);
+      for (const table of tables) { await c.query(table.ddl); await table.addMissingColumns(c); }
+      await c.query("CREATE TABLE IF NOT EXISTS `store_files` (`name` VARCHAR(40) NOT NULL PRIMARY KEY, `bytes` MEDIUMBLOB NOT NULL, `createdAt` DATETIME(3) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin");
       await (await getMigrations(authOptions())).runMigrations();
     } finally {
       await c.query("SELECT RELEASE_LOCK(CONCAT('ow_', MD5(DATABASE())))");
@@ -65,6 +66,19 @@ export async function transaction<R>(work: (c: PoolConnection) => Promise<R>): P
     await new Promise((r) => setTimeout(r, 20 * attempt + Math.random() * 30));
   }
 }
+
+/** Uploaded pictures are kept in the database, because a hosting folder can be emptied when the site is updated. */
+export const files = {
+  async save(name: string, bytes: Buffer) {
+    await db();
+    await pool().execute("INSERT INTO `store_files` (`name`, `bytes`, `createdAt`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `name` = `name`", [name, bytes, new Date()]);
+  },
+  async read(name: string): Promise<Buffer | null> {
+    await db();
+    const [rows] = await pool().query<RowDataPacket[]>("SELECT `bytes` FROM `store_files` WHERE `name` = ?", [String(name)]);
+    return rows[0]?.bytes ?? null;
+  },
+};
 
 export interface AccountRow { id: string; email: string; name: string; role: string | null }
 

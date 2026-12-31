@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const items = z.array(z.object({ productId: z.string().max(40), sizeKey: z.string().max(20), qty: z.number().int().min(1).max(20) })).max(50);
+export const items = z.array(z.object({ productId: z.string().max(40), sizeKey: z.string().max(40), qty: z.number().int().min(1).max(20) })).max(50);
 const req = (label: string, max = 120) => z.string().trim().min(1, `Enter your ${label}.`).max(max);
 export const checkout = z.object({
   items,

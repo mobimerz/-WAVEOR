@@ -27,7 +27,7 @@ export default async function Settings() {
       </section>
       <SettingsForm currency={pay.currency} start={{
         shippingRates: s.shippingRates.map((r) => ({ name: r.name ?? "", countries: [...r.countries], amount: fromMinor(r.amount ?? 0, pay.currency), freeOver: r.freeOver != null ? fromMinor(r.freeOver, pay.currency) : "" })),
-        taxPercent: s.taxPercent, lowStock: s.lowStock, contactEmail: s.contactEmail ?? "", businessCountry: s.businessCountry ?? "",
+        taxPercent: s.taxPercent, lowStock: s.lowStock, contactEmail: s.contactEmail ?? "", businessCountry: s.businessCountry ?? "", categories: s.categories,
         social: Object.fromEntries(SOCIALS.map((k) => [k, social[k] ?? ""])) as SettingsDraft["social"],
       }} />
       <Staff me={me.email} people={people.map((p) => ({ email: p.email, role: p.role! }))} />

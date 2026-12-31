@@ -255,6 +255,40 @@
 .admin .a-add-country { max-width: 220px; }
 .admin .a-refund { border-top: 1px solid var(--a-line); padding-top: 12px; margin-top: 8px; }
 .admin .a-slip { max-width: 640px; }
+.admin .a-toolbar > .a-input { flex: 0 1 170px; min-width: 130px; width: auto; }
+.admin .a-toolbar > .a-input[type="search"] { flex: 1 1 260px; }
+.admin .a-toolbar select, .admin .a-bulk select { text-transform: capitalize; }
+.admin .a-card.a-bulk { display: flex; position: sticky; top: 10px; z-index: 5; border-color: var(--a-accent); }
+.admin .a-bulk .a-input { flex: 0 1 200px; min-width: 140px; width: auto; }
+.admin .a-warn ul { margin: 6px 0 0; padding-left: 18px; }
+.admin .a-table .a-prodname { min-width: 180px; }
+.admin .a-pick { width: 36px; }
+.admin .a-pick input { width: 18px; height: 18px; accent-color: var(--a-accent); }
+.admin .a-tight td { padding: 8px 12px; }
+.admin .a-table .a-num { text-align: right; font-variant-numeric: tabular-nums; }
+.admin .a-app .a-sku { width: 150px; min-height: 38px; }
+.admin .a-app .a-count { width: 92px; min-height: 38px; }
+.admin .a-app .a-row .a-date { flex: none; width: 150px; min-width: 0; }
+.admin .a-back { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.admin .a-app .a-field .a-back input { width: 76px; flex: none; }
+.admin .a-more { border-top: 1px solid var(--a-line); padding: 12px 0; }
+.admin .a-more summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
+.admin .a-timeline { list-style: none; margin: 6px 0 0; padding: 0 0 0 18px; border-left: 2px solid var(--a-line); display: grid; gap: 14px; }
+.admin .a-timeline li { position: relative; overflow-wrap: anywhere; }
+.admin .a-timeline li::before { content: ""; position: absolute; left: -24px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--a-accent); box-shadow: 0 0 0 2px #fff; }
+.admin .a-timeline small { display: block; color: var(--a-quiet); }
+.admin .a-app a.a-me { text-decoration: none; }
+.admin .a-bars { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; }
+.admin .a-axis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; font-size: 11px; color: var(--a-quiet); font-variant-numeric: tabular-nums; }
+.admin .a-plot { position: relative; display: flex; gap: 2px; height: 220px; margin: 6px 0; border-bottom: 1px solid #b9bbc4; background: linear-gradient(var(--a-line), var(--a-line)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--a-line), var(--a-line)) 0 50% / 100% 1px no-repeat; }
+.admin .a-plot button { flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; display: flex; align-items: end; justify-content: center; cursor: default; }
+.admin .a-plot button[data-on] { background: #4b23c914; }
+.admin .a-plot i { width: 100%; max-width: 24px; background: var(--a-accent); border-radius: 4px 4px 0 0; }
+.admin .a-tip { position: absolute; top: -8px; translate: -50% -100%; display: grid; padding: 8px 12px; border-radius: 8px; background: var(--a-ink); color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; z-index: 6; }
+.admin .a-ticks { grid-column: 2; position: relative; height: 16px; font-size: 11px; color: var(--a-quiet); }
+.admin .a-ticks span { position: absolute; translate: -50% 0; white-space: nowrap; }
+@media (max-width: 900px) { .admin .a-ticks span:nth-child(even) { display: none; } }
+
 @media print {
   .admin .a-nav, .admin .no-print { display: none !important; }
   .admin .a-app { background: #fff; display: block; }

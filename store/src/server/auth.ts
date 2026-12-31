@@ -21,7 +21,7 @@ export function authOptions() {
     },
     socialProviders: env.google.id && env.google.secret ? { google: { clientId: env.google.id, clientSecret: env.google.secret } } : {},
     user: { additionalFields: { role: { type: "string", defaultValue: "customer", input: false } } },
-    rateLimit: { enabled: true, window: 60, max: 100, customRules: { "/sign-in/email": { window: 60, max: 10 }, "/sign-up/email": { window: 60, max: 10 } } },
+    rateLimit: { enabled: true, window: 60, max: 100, customRules: { "/sign-in/email": { window: 60, max: 10 }, "/sign-up/email": { window: 60, max: 10 }, "/change-password": { window: 60, max: 5 } } },
     plugins: [nextCookies()],
   } satisfies BetterAuthOptions;
 }

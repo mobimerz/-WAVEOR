@@ -6,7 +6,8 @@ import { ApiError, call } from "../editor/api";
 import { SignOut } from "@/components/shop/Pieces";
 import { Ico, type IconName } from "./icons";
 
-const LINKS: [string, string, IconName][] = [["/admin", "Dashboard", "dashboard"], ["/admin/site", "Edit Site", "site"], ["/admin/products", "Products", "products"], ["/admin/orders", "Orders", "orders"], ["/admin/customers", "Customers", "customers"], ["/admin/discounts", "Discounts", "discounts"], ["/admin/settings", "Settings", "settings"]];
+const LINKS: [string, string, IconName][] = [["/admin", "Dashboard", "dashboard"], ["/admin/site", "Edit Site", "site"], ["/admin/products", "Products", "products"], ["/admin/inventory", "Inventory", "inventory"], ["/admin/orders", "Orders", "orders"], ["/admin/customers", "Customers", "customers"], ["/admin/discounts", "Discounts", "discounts"], ["/admin/reports", "Reports", "reports"], ["/admin/settings", "Settings", "settings"]];
+const OWNER_ONLY = new Set(["/admin/discounts", "/admin/reports", "/admin/settings"]);
 
 export function Nav({ email, role, waiting }: { email: string; role: string; waiting: number }) {
   const path = usePathname();
@@ -14,7 +15,7 @@ export function Nav({ email, role, waiting }: { email: string; role: string; wai
     <header className="a-nav">
       <Link href="/admin" className="a-brand"><img src="/seed/emblem.webp" alt="" /><span>ØWAVEOR<small>Store manager</small></span></Link>
       <nav aria-label="Admin">
-        {LINKS.map(([href, label, icon]) => (
+        {LINKS.filter(([href]) => role === "owner" || !OWNER_ONLY.has(href)).map(([href, label, icon]) => (
           <Link key={href} href={href} aria-current={(href === "/admin" ? path === href : path.startsWith(href)) ? "page" : undefined}>
             <Ico name={icon} />{label}
             {href === "/admin/orders" && waiting > 0 && <b className="a-badge" aria-label={`${waiting} to handle`}>{waiting}</b>}
@@ -23,7 +24,7 @@ export function Nav({ email, role, waiting }: { email: string; role: string; wai
       </nav>
       <div className="a-navfoot">
         <a className="a-store" href="/" target="_blank" rel="noopener"><Ico name="external" size={18} />View store</a>
-        <div className="a-me"><i aria-hidden="true">{email[0]?.toUpperCase()}</i><span>{email}<small>{role === "owner" ? "Owner" : "Editor"}</small></span></div>
+        <Link className="a-me" href="/admin/account" aria-label="Your account and password"><i aria-hidden="true">{email[0]?.toUpperCase()}</i><span>{email}<small>{role === "owner" ? "Owner" : "Editor"} · Change password</small></span></Link>
         <SignOut to="/admin/sign-in" />
       </div>
     </header>
@@ -36,13 +37,13 @@ export function useAction() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
-  async function run(url: string, method: string, data?: unknown, done = "Saved") {
+  async function run<T = { id?: string }>(url: string, method: string, data?: unknown, done = "Saved"): Promise<T | null> {
     setBusy(true); setMessage(""); setFailed(false);
     try {
-      const out = await call<{ id?: string }>(url, method, data ?? {});
+      const out = await call<T>(url, method, data ?? {});
       setMessage(done);
       router.refresh();
-      return out ?? {};
+      return out ?? ({} as T);
     } catch (error) {
       setFailed(true);
       const fields = error instanceof ApiError ? error.message : "You seem to be offline. Try again.";

@@ -44,7 +44,7 @@ function Control({ section, block, name, label, kind = "text" }: { section: stri
     </fieldset>
   );
   if (kind === "category" || kind === "collection") {
-    const options = kind === "category" ? CATEGORIES : [...new Set(catalog.flatMap((p) => p.collections))];
+    const options = kind === "category" ? [...new Set([...CATEGORIES, ...catalog.map((p) => p.category)])] : [...new Set(catalog.flatMap((p) => p.collections))];
     return <Field label={label}><select value={String(value ?? "")} onChange={(e) => set(e.target.value)}><option value="">All</option>{options.map((o) => <option key={o} value={o}>{o[0].toUpperCase() + o.slice(1)}</option>)}</select></Field>;
   }
   return <Field label={label}><input value={String(value ?? "")} onChange={(e) => set(e.target.value)} /></Field>;

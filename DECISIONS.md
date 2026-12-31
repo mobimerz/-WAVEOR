@@ -20,3 +20,8 @@
 13. Database. MySQL/MariaDB through `DATABASE_URL`, so everything stays on Hostinger. It replaced MongoDB on the
     owner's request. Tables are made on first start. On a Windows computer with XAMPP, `npm run dev` and
     `npm start` run their own local database when `DATABASE_URL` is empty.
+14. Uploaded pictures are stored in the database (`store_files`), because a hosting folder can be emptied on each
+    release. Pictures still in the old `.data/uploads` folder move over the first time they are shown.
+15. A colour is part of the size key ("adults-M~black"), so cart, stock and orders needed no new concept.
+16. Reports count days in UTC and leave out practice orders once live payment keys are in use.
+17. Not built on purpose: gift cards, reviews, abandoned-cart emails, automatic discounts, several warehouses.

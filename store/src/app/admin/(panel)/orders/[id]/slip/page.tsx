@@ -23,7 +23,7 @@ export default async function Slip({ params }: { params: Promise<{ id: string }>
         <p>{o.name}<br />{a.line1}<br />{a.line2 && <>{a.line2}<br /></>}{[a.city, a.region, a.postalCode].filter(Boolean).join(", ")}<br />{countryName(a.country)}<br />{a.phone}</p>
         <table className="a-table">
           <thead><tr><th>Item</th><th>Size</th><th>Quantity</th></tr></thead>
-          <tbody>{o.items.map((i, n) => <tr key={n}><td>{i.name}</td><td>{i.sizeLabel}</td><td>{i.qty}</td></tr>)}</tbody>
+          <tbody>{o.items.map((i, n) => <tr key={n}><td>{i.name}{i.sku && <small>{i.sku}</small>}</td><td>{i.sizeLabel}</td><td>{i.qty}</td></tr>)}</tbody>
         </table>
       </article>
     </>
