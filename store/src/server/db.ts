@@ -41,6 +41,8 @@ async function setup() {
       for (const table of tables) { await c.query(table.ddl); await table.addMissingColumns(c); }
       await c.query("CREATE TABLE IF NOT EXISTS `store_files` (`name` VARCHAR(40) NOT NULL PRIMARY KEY, `bytes` MEDIUMBLOB NOT NULL, `createdAt` DATETIME(3) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin");
       await (await getMigrations(authOptions())).runMigrations();
+      // For owners who cannot reach the database themselves. Only an account that already exists is changed.
+      if (env.ownerEmail) await c.query("UPDATE `user` SET role = 'owner' WHERE email = ?", [env.ownerEmail]);
     } finally {
       await c.query("SELECT RELEASE_LOCK(CONCAT('ow_', MD5(DATABASE())))");
     }

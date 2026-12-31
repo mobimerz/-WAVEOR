@@ -5,6 +5,7 @@ export const env = {
   databaseUrl: process.env.DATABASE_URL || "",
   siteUrl: (process.env.SITE_URL || "http://localhost:3000").replace(/\/$/, ""),
   authSecret: process.env.BETTER_AUTH_SECRET || "",
+  ownerEmail: (process.env.OWNER_EMAIL || "").trim().toLowerCase(),
   currency: process.env.CURRENCY || "USD",
   provider: (process.env.PAYMENT_PROVIDER || "test") as "test" | "razorpay" | "stripe",
   razorpay: {
